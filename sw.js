@@ -1,4 +1,4 @@
-const CACHE='homefix-v5';
+const CACHE='homefix-v6';
 const FILES=[
   './','./index.html','./admin.html','./styles.css','./customer.js',
   './admin.js','./firebase-config.js','./manifest.json',

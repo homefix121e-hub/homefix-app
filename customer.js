@@ -137,11 +137,18 @@
     try{
       const cred=await auth.createUserWithEmailAndPassword(email,password);
       await cred.user.updateProfile({displayName:name});
+      await cred.user.getIdToken(true);
       await db.collection('customers').doc(cred.user.uid).set({uid:cred.user.uid,name,phone,email,createdAt:firebase.firestore.FieldValue.serverTimestamp(),updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
-      showNote('authNote','تم إنشاء حسابك بنجاح. تگدر هسه تختار باقة من داخل الموقع.');
+      showPage('account');
+      $('accountInfo').classList.remove('hide');
+      $('authBox').classList.add('hide');
+      $('accountText').innerHTML='<div class="panel">تم إنشاء حسابك بنجاح. تگدر هسه تختار باقة وترسل طلب الاشتراك الأول.</div>';
+      watchAccount();
     }catch(e){
-      const messages={'auth/email-already-in-use':'هذا البريد مسجّل من قبل. استخدم تسجيل الدخول بدلاً من إنشاء حساب جديد.','auth/invalid-email':'صيغة البريد الإلكتروني غير صحيحة.','auth/weak-password':'كلمة المرور لازم تكون 6 أحرف على الأقل.','auth/network-request-failed':'الاتصال بالإنترنت غير مستقر. حاول مرة ثانية.','permission-denied':'تم إنشاء حساب الدخول، لكن تعذر حفظ ملف الزبون. راجع صلاحيات قاعدة البيانات.'};
-      showNote('authNote','تعذر إنشاء الحساب: '+(messages[e.code]||e.message||e.code));
+      const messages={'auth/email-already-in-use':'هذا البريد مسجّل من قبل. استخدم تسجيل الدخول بدلاً من إنشاء حساب جديد.','auth/invalid-email':'صيغة البريد الإلكتروني غير صحيحة.','auth/weak-password':'كلمة المرور لازم تكون 6 أحرف على الأقل.','auth/network-request-failed':'الاتصال بالإنترنت غير مستقر. حاول مرة ثانية.','permission-denied':'تم إنشاء حساب الدخول، لكن تعذر حفظ ملف الزبون بسبب صلاحيات قاعدة البيانات.'};
+      const detail=messages[e.code]||e.message||e.code;
+      if(auth.currentUser){$('authBox').classList.add('hide');$('accountInfo').classList.remove('hide');$('accountText').innerHTML='<div class="panel">تم إنشاء حساب الدخول، لكن تعذر حفظ ملف الزبون: '+safe(detail)+'. أعد المحاولة أو تواصل مع الإدارة.</div>';showPage('account');}
+      else showNote('authNote','تعذر إنشاء الحساب: '+detail);
     }finally{btn.disabled=false;}
   };
   $('logoutBtn').onclick=()=>auth?.signOut();

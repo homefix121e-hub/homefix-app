@@ -17,6 +17,8 @@
     try{
       const credential=await auth.signInWithEmailAndPassword(email,password);
       const user=credential.user;
+      await user.reload();
+      await user.getIdToken(true);
       if((user.email||'').trim().toLowerCase()!==owner){await auth.signOut();msg('loginError','هذا الحساب ليس حساب المالك المصرح.');return;}
       if(!user.emailVerified){
         try{await user.sendEmailVerification();msg('loginError','أرسلنا رسالة توثيق جديدة إلى '+user.email+'. افحص الوارد والرسائل غير المرغوب فيها (Spam)، ثم اضغط رابط التوثيق وحاول الدخول مجدداً.');}
@@ -34,13 +36,16 @@
     if(!firebase.apps.length)firebase.initializeApp(cfg);
     auth=firebase.auth();db=firebase.firestore();
   }catch(e){msg('loginError','تعذر تشغيل لوحة الإدارة: '+e.message);if(loginButton)loginButton.disabled=true;return;}
-  auth.onAuthStateChanged(u=>{
-    if(!u){$('app').classList.add('hide');$('loginView').classList.remove('hide');$('logout').classList.add('hide');$('who').textContent='';return;}
-    if((u.email||'').toLowerCase()!==owner){auth.signOut();msg('loginError','هذا الحساب ليس حساب المالك المصرح.');return;}
-    if(!u.emailVerified){$('app').classList.add('hide');$('loginView').classList.remove('hide');msg('loginError','يجب توثيق بريد المالك من رسالة Firebase ثم تسجيل الدخول من جديد.');return;}
-    $('loginView').classList.add('hide');$('app').classList.remove('hide');$('logout').classList.remove('hide');$('who').textContent=u.email;
-    if(!u.emailVerified)msg('appNotice','تنبيه: يجب توثيق بريد المالك حتى تسمح قواعد Firestore بالإدارة.');
-    if(!started){started=true;start();}
+  auth.onAuthStateChanged(async u=>{
+    if(!u){started=false;$('app').classList.add('hide');$('loginView').classList.remove('hide');$('logout').classList.add('hide');$('who').textContent='';return;}
+    try{
+      await u.reload();
+      await u.getIdToken(true);
+      if((u.email||'').trim().toLowerCase()!==owner){await auth.signOut();msg('loginError','هذا الحساب ليس حساب المالك المصرح.');return;}
+      if(!u.emailVerified){$('app').classList.add('hide');$('loginView').classList.remove('hide');msg('loginError','بريد المالك غير موثّق بعد. وثّقه ثم سجّل الدخول من جديد.');return;}
+      $('loginView').classList.add('hide');$('app').classList.remove('hide');$('logout').classList.remove('hide');$('who').textContent=u.email;
+      if(!started){started=true;start();}
+    }catch(e){$('app').classList.add('hide');$('loginView').classList.remove('hide');msg('loginError','تعذر تحديث صلاحية الدخول: '+(e.message||e.code));}
   });
   document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{
     document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));
