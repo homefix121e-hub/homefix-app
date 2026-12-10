@@ -60,7 +60,8 @@
     if(unsubRenewals){unsubRenewals();unsubRenewals=null;}
     if(!user)return;
     unsubSubscription=db.collection('subscriptions').where('uid','==',user.uid).limit(1).onSnapshot(s=>{
-      if(s.empty){$('accountText').innerHTML='<p>لا يوجد اشتراك مسجل لحسابك حالياً.</p>';return;}
+      if(s.empty){$('accountText').innerHTML='<div class="panel"><p>ما عندك اشتراك حالياً. اختار باقة وارسِل طلب الاشتراك الأول، والإدارة تفعّله بعد تأكيد الدفع.</p></div>';if($('renewalPanel'))$('renewalPanel').querySelector('h3').textContent='الاشتراك الأول';if($('renewBtn'))$('renewBtn').textContent='إرسال طلب الاشتراك';return;}
+      if($('renewalPanel'))$('renewalPanel').querySelector('h3').textContent='تجديد الاشتراك';if($('renewBtn'))$('renewBtn').textContent='إرسال طلب التجديد';
       const x=s.docs[0].data(), rawEnd=x.endDate?.toDate?x.endDate.toDate():new Date(x.endDate);
       const end=Number.isNaN(rawEnd.getTime())?rawEnd:new Date(rawEnd.getFullYear(),rawEnd.getMonth(),rawEnd.getDate());
       const now=new Date(), today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
@@ -71,7 +72,7 @@
     unsubRenewals=db.collection('renewalRequests').where('uid','==',user.uid).onSnapshot(s=>{
       const root=$('renewalHistory');root.innerHTML='';
       const rows=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));
-      if(!rows.length){root.innerHTML='<p class="muted">لا توجد طلبات تجديد سابقة.</p>';return;}
+      if(!rows.length){root.innerHTML='<p class="muted">لا توجد طلبات سابقة.</p>';return;}
       rows.forEach(x=>{const p=document.createElement('div');p.className='panel';p.innerHTML=`<b>${safe(x.packageName||'باقة')}</b><p>الحالة: ${safe(({pending:'بانتظار مراجعة الإدارة',approved:'تم التفعيل',rejected:'مرفوض'}[x.status]||x.status||'قيد المراجعة'))}</p><p>طريقة الدفع: ${safe(x.paymentMethod||'—')} — ${safe(x.price??'—')} د.ع</p>`;root.append(p);});
     },e=>showNote('renewNote','تعذر تحميل طلبات التجديد: '+e.message));
   }
@@ -129,11 +130,19 @@
   });
   $('loginBtn').onclick=async()=>{if(!auth)return showNote('authNote','أكمل إعداد Firebase أولاً.');try{await auth.signInWithEmailAndPassword($('userEmail').value.trim(),$('userPassword').value);}catch(e){showNote('authNote','تعذر تسجيل الدخول: '+e.message);}};
   $('signupBtn').onclick=async()=>{
-    if(!auth)return showNote('authNote','أكمل إعداد Firebase أولاً.');
+    if(!auth||!db)return showNote('authNote','الخدمة غير جاهزة حالياً. حدّث الصفحة وحاول مجدداً.');
     const email=$('userEmail').value.trim(),password=$('userPassword').value,name=$('userName').value.trim(),phone=$('userPhone').value.trim();
     if(!name||!phone||!email||password.length<6)return showNote('authNote','أدخل الاسم والهاتف والبريد وكلمة مرور من 6 أحرف على الأقل.');
-    try{const cred=await auth.createUserWithEmailAndPassword(email,password);await cred.user.updateProfile({displayName:name});await db.collection('customers').doc(cred.user.uid).set({uid:cred.user.uid,name,phone,email,createdAt:firebase.firestore.FieldValue.serverTimestamp(),updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});showNote('authNote','تم إنشاء الحساب بنجاح.');}
-    catch(e){showNote('authNote','تعذر إنشاء الحساب: '+e.message);}
+    const btn=$('signupBtn');btn.disabled=true;showNote('authNote','جارٍ إنشاء الحساب...');
+    try{
+      const cred=await auth.createUserWithEmailAndPassword(email,password);
+      await cred.user.updateProfile({displayName:name});
+      await db.collection('customers').doc(cred.user.uid).set({uid:cred.user.uid,name,phone,email,createdAt:firebase.firestore.FieldValue.serverTimestamp(),updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+      showNote('authNote','تم إنشاء حسابك بنجاح. تگدر هسه تختار باقة من داخل الموقع.');
+    }catch(e){
+      const messages={'auth/email-already-in-use':'هذا البريد مسجّل من قبل. استخدم تسجيل الدخول بدلاً من إنشاء حساب جديد.','auth/invalid-email':'صيغة البريد الإلكتروني غير صحيحة.','auth/weak-password':'كلمة المرور لازم تكون 6 أحرف على الأقل.','auth/network-request-failed':'الاتصال بالإنترنت غير مستقر. حاول مرة ثانية.','permission-denied':'تم إنشاء حساب الدخول، لكن تعذر حفظ ملف الزبون. راجع صلاحيات قاعدة البيانات.'};
+      showNote('authNote','تعذر إنشاء الحساب: '+(messages[e.code]||e.message||e.code));
+    }finally{btn.disabled=false;}
   };
   $('logoutBtn').onclick=()=>auth?.signOut();
   $('renewBtn').onclick=async()=>{
@@ -145,8 +154,8 @@
     if(!paymentMethods.cash)return showNote('renewNote','الدفع النقدي غير متاح حالياً.');
     try{
       const profileSnap=await db.collection('customers').doc(user.uid).get(),profile=profileSnap.data()||{};
-      await db.collection('renewalRequests').add({uid:user.uid,email:user.email||'',customerName:profile.name||user.displayName||'',phone:profile.phone||'',packageId,packageName:p.name||'',packagePrice:Number(p.price),packageDays:Number(p.days),price:Number(p.price),paymentMethod,status:'pending',paymentStatus:'unconfirmed',createdAt:firebase.firestore.FieldValue.serverTimestamp()});
-      showNote('renewNote','تم إرسال طلب التجديد. يبقى بانتظار مراجعة الإدارة وتأكيد الدفع.');
+      await db.collection('renewalRequests').add({uid:user.uid,email:user.email||'',customerName:profile.name||user.displayName||'',phone:profile.phone||'',packageId,packageName:p.name||'',packagePrice:Number(p.price),packageDays:Number(p.days),price:Number(p.price),paymentMethod,status:'pending',paymentStatus:'unconfirmed',requestType:(await db.collection('subscriptions').where('uid','==',user.uid).limit(1).get()).empty?'new':'renewal',createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+      showNote('renewNote','تم إرسال طلبك بنجاح. يبقى بانتظار مراجعة الإدارة وتأكيد الدفع.');
     }catch(e){showNote('renewNote','تعذر إرسال الطلب: '+e.message);}
   };
   if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));

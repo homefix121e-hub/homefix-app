@@ -45,7 +45,7 @@
   document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{
     document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));
     document.querySelectorAll('.tab').forEach(x=>x.classList.add('hide'));
-    const target=$(b.dataset.tab+'Tab');if(target)target.classList.remove('hide');
+    const target=$(b.dataset.tab+'Tab');if(target)target.classList.remove('hide');else msg('appNotice','تعذر فتح القسم: '+b.textContent+' — تحقق من تحديث ملفات لوحة الإدارة.');
   });
   function sortRows(rows){return rows.sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));}
   function watch(col,fn){
