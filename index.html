@@ -1,42 +1,110 @@
 <!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0759a8"><title>Home Fix | هوم فيكس البصرة</title><link rel="manifest" href="manifest.json"><link rel="icon" href="assets/homefix-logo.jpg"><link rel="stylesheet" href="styles.css"><style>
 .extra{max-width:1120px;margin:28px auto;padding:0 18px}.panel{background:#fff;border:1px solid #e4ebf3;border-radius:18px;padding:18px;margin:14px 0;box-shadow:0 8px 25px #14345b0b}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}.field{display:grid;gap:7px;margin:10px 0}.field input,.field select,.field textarea{width:100%;padding:12px;border:1px solid #d6e0ec;border-radius:10px;font:inherit}.btn{border:0;border-radius:11px;padding:12px 18px;background:#0759a8;color:white;font:inherit;cursor:pointer}.btn.alt{background:#edf4fb;color:#0759a8}.muted{color:#64748b}.pill{display:inline-block;background:#eaf3ff;color:#0759a8;padding:5px 10px;border-radius:20px;font-size:12px}.price{font-size:20px;font-weight:800;color:#0759a8}.choice{display:flex;gap:10px;align-items:center;border:1px solid #dbe5ef;border-radius:12px;padding:12px}.hide{display:none!important}
 
-/* Home Fix: visual refresh limited to the home and services screens */
-#homePage, #servicesPage{--hf-bg:#071426;--hf-panel:#10233b;--hf-panel2:#142b46;--hf-gold:#d6ad62;--hf-text:#f5f0e6;--hf-muted:#b8c3d1;color:var(--hf-text)}
-#homePage{padding-bottom:24px;background:radial-gradient(ellipse at 50% 0%,#183657 0%,#0a1a2d 48%,#071426 100%)}
-#homePage .hero{position:relative;isolation:isolate;overflow:hidden;min-height:clamp(390px,65vh,650px);display:flex;align-items:center;border-radius:0 0 30px 30px;background:#09182a}
-#homePage .hero-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
-#homePage .hero:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(5,16,30,.42),rgba(5,16,30,.9)),linear-gradient(0deg,rgba(5,16,30,.7),transparent 65%)}
-#homePage .hero-copy{width:min(1120px,100%);margin:0 auto;padding:clamp(30px,7vw,82px) 24px;color:#fff}
-#homePage .eyebrow,#servicesPage .eyebrow{color:var(--hf-gold);font-weight:800;letter-spacing:.4px}
-#homePage .hero-copy h1{color:#fff;font-size:clamp(36px,6vw,66px);line-height:1.35;margin:16px 0}
-#homePage .hero-copy h1 em{color:var(--hf-gold);font-style:normal}
-#homePage .hero-copy p{color:#e0e7ef;font-size:clamp(15px,2vw,19px);max-width:560px;line-height:1.9}
-#homePage .manager-line{display:inline-flex;gap:6px;align-items:center;margin-top:16px;padding:10px 16px;border:1px solid rgba(214,173,98,.55);border-radius:30px;background:rgba(7,20,38,.58);color:#f2e4c8}
-#homePage .manager-line strong{color:var(--hf-gold)}
-#homePage .extra{max-width:1160px;margin:26px auto;padding:0 18px}
-#homePage .panel{background:linear-gradient(145deg,#142b46,#0d2037);border:1px solid rgba(214,173,98,.23);border-radius:22px;padding:clamp(18px,3vw,28px);margin:18px 0;box-shadow:0 18px 45px rgba(0,0,0,.2);color:var(--hf-text)}
-#homePage .panel h2{color:#fff;margin-top:8px}
-#homePage .grid{gap:16px}
-#homePage .grid>*{background:rgba(255,255,255,.045);border:1px solid rgba(214,173,98,.18);border-radius:16px;padding:16px;color:var(--hf-text)}
-#homePage .muted{color:var(--hf-muted)}
-#homePage .contact-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
-#homePage .contact-tile{display:flex;flex-direction:column;gap:8px;padding:18px;border-radius:16px;text-decoration:none;background:#0b1b30;border:1px solid rgba(214,173,98,.25);color:#fff}
-#homePage .contact-tile>span{font-size:24px;color:var(--hf-gold)}
-#homePage .contact-tile small{color:var(--hf-muted)}
-#servicesPage{min-height:65vh;padding:34px 18px 52px;background:radial-gradient(ellipse at 50% 0%,#183657 0%,#0a1a2d 48%,#071426 100%)}
-#servicesPage .section{max-width:1160px;margin:0 auto}
-#servicesPage .section-head{display:flex;align-items:end;justify-content:space-between;gap:16px;margin:10px 0 26px;padding-bottom:18px;border-bottom:1px solid rgba(214,173,98,.25)}
-#servicesPage .section-head h2{color:#fff;font-size:clamp(25px,4vw,36px);margin:7px 0}
-#servicesPage .tiny-tag{color:var(--hf-gold);border:1px solid rgba(214,173,98,.4);border-radius:30px;padding:7px 13px;font-size:11px;letter-spacing:1px}
-#servicesPage .service-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
-#servicesPage .service-grid>*{background:linear-gradient(145deg,#142b46,#0d2037);border:1px solid rgba(214,173,98,.25);border-radius:20px;padding:20px;color:#f5f0e6;box-shadow:0 14px 32px rgba(0,0,0,.2);transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease}
-#servicesPage .service-grid>*:hover{transform:translateY(-4px);border-color:rgba(214,173,98,.65);box-shadow:0 18px 38px rgba(0,0,0,.28)}
-#servicesPage .service-grid h3,#servicesPage .service-grid h2,#servicesPage .service-grid b{color:#fff}
-#servicesPage .service-grid p,#servicesPage .service-grid small{color:var(--hf-muted)}
-#servicesPage .service-grid button,#servicesPage .service-grid .btn{background:var(--hf-gold);color:#172238;border:0;border-radius:11px;font-weight:800}
-@media(max-width:600px){#homePage .hero{min-height:430px;border-radius:0 0 22px 22px}#homePage .hero-copy{padding:44px 20px}#servicesPage{padding:26px 14px 40px}#servicesPage .service-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#servicesPage .service-grid>*{padding:14px;border-radius:16px}}
-@media(max-width:360px){#servicesPage .service-grid{grid-template-columns:1fr}}
+/* HOME FIX — visual-only redesign for Home and Services */
+#homePage{
+  --hf-navy:#08182b;--hf-panel:#10243d;--hf-panel2:#142d49;
+  --hf-gold:#d8b36a;--hf-white:#f8f5ee;--hf-muted:#bdc8d6;
+  color:var(--hf-white)!important;
+  background:radial-gradient(ellipse at 50% 0%,#1a3858 0%,#0b1b30 48%,#071426 100%)!important;
+  padding-bottom:32px!important;
+}
+#homePage .hero{
+  position:relative!important;isolation:isolate!important;overflow:hidden!important;
+  min-height:clamp(410px,68vh,680px)!important;display:flex!important;align-items:center!important;
+  border-radius:0 0 34px 34px!important;background:#09182a!important;
+}
+#homePage .hero-art{
+  position:absolute!important;inset:0!important;width:100%!important;height:100%!important;
+  object-fit:cover!important;z-index:0!important;opacity:1!important;
+}
+#homePage .hero:after{
+  content:""!important;position:absolute!important;inset:0!important;z-index:1!important;
+  pointer-events:none!important;
+  background:linear-gradient(90deg,rgba(4,13,25,.48),rgba(4,13,25,.88)),
+             linear-gradient(0deg,rgba(4,13,25,.78),transparent 72%)!important;
+}
+#homePage .hero-copy{
+  position:relative!important;z-index:2!important;width:min(1120px,100%)!important;
+  margin:0 auto!important;padding:clamp(34px,7vw,86px) 26px!important;color:#fff!important;
+}
+#homePage .eyebrow{color:var(--hf-gold)!important;font-weight:800!important}
+#homePage .hero-copy h1{color:#fff!important;font-size:clamp(38px,6.4vw,68px)!important;line-height:1.4!important;margin:17px 0!important}
+#homePage .hero-copy h1 em{color:var(--hf-gold)!important;font-style:normal!important}
+#homePage .hero-copy p{color:#e4eaf1!important;font-size:clamp(16px,2vw,20px)!important;line-height:1.9!important;max-width:570px!important}
+#homePage .manager-line{
+  display:inline-flex!important;gap:7px!important;align-items:center!important;margin-top:18px!important;
+  padding:11px 17px!important;border:1px solid rgba(216,179,106,.65)!important;
+  border-radius:30px!important;background:rgba(5,16,30,.72)!important;color:#f2e6cf!important;
+}
+#homePage .manager-line strong{color:var(--hf-gold)!important}
+#homePage .extra{max-width:1160px!important;margin:28px auto!important;padding:0 18px!important}
+#homePage .panel{
+  background:linear-gradient(145deg,#142d49,#0c2037)!important;
+  border:1px solid rgba(216,179,106,.3)!important;border-radius:23px!important;
+  padding:clamp(18px,3vw,29px)!important;margin:18px 0!important;
+  box-shadow:0 18px 46px rgba(0,0,0,.25)!important;color:var(--hf-white)!important;
+}
+#homePage .panel h2{color:#fff!important}
+#homePage .panel .muted{color:var(--hf-muted)!important}
+#homePage .grid{gap:15px!important}
+#homePage .grid>*{
+  background:rgba(255,255,255,.055)!important;border:1px solid rgba(216,179,106,.22)!important;
+  border-radius:17px!important;padding:16px!important;color:var(--hf-white)!important;
+}
+#homePage .price{color:var(--hf-gold)!important}
+#homePage .contact-grid{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))!important;gap:13px!important}
+#homePage .contact-tile{
+  display:flex!important;flex-direction:column!important;gap:9px!important;padding:19px!important;
+  border-radius:17px!important;text-decoration:none!important;background:#0b1d32!important;
+  border:1px solid rgba(216,179,106,.3)!important;color:#fff!important;
+}
+#homePage .contact-tile>span{font-size:25px!important;color:var(--hf-gold)!important}
+#homePage .contact-tile small{color:var(--hf-muted)!important}
+#servicesPage{
+  --hf-gold:#d8b36a;--hf-white:#f8f5ee;--hf-muted:#bdc8d6;
+  min-height:70vh!important;padding:38px 18px 58px!important;
+  color:var(--hf-white)!important;
+  background:radial-gradient(ellipse at 50% 0%,#1a3858 0%,#0b1b30 48%,#071426 100%)!important;
+}
+#servicesPage .section{max-width:1160px!important;margin:0 auto!important}
+#servicesPage .section-head{
+  display:flex!important;align-items:end!important;justify-content:space-between!important;gap:16px!important;
+  margin:10px 0 27px!important;padding-bottom:18px!important;
+  border-bottom:1px solid rgba(216,179,106,.32)!important;
+}
+#servicesPage .eyebrow{color:var(--hf-gold)!important;font-weight:800!important}
+#servicesPage .section-head h2{color:#fff!important;font-size:clamp(27px,4vw,38px)!important;margin:8px 0!important}
+#servicesPage .tiny-tag{
+  color:var(--hf-gold)!important;border:1px solid rgba(216,179,106,.5)!important;
+  border-radius:30px!important;padding:8px 14px!important;font-size:11px!important;letter-spacing:1px!important;
+}
+#servicesPage .service-grid{
+  display:grid!important;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))!important;gap:17px!important;
+}
+#servicesPage .service-grid>*{
+  background:linear-gradient(145deg,#172f4b,#0d2037)!important;
+  border:1px solid rgba(216,179,106,.3)!important;border-radius:21px!important;
+  padding:21px!important;color:#f8f5ee!important;
+  box-shadow:0 14px 34px rgba(0,0,0,.24)!important;
+  transition:transform .2s ease,border-color .2s ease!important;
+}
+#servicesPage .service-grid>*:hover{transform:translateY(-4px)!important;border-color:rgba(216,179,106,.8)!important}
+#servicesPage .service-grid h3,#servicesPage .service-grid h2,#servicesPage .service-grid b{color:#fff!important}
+#servicesPage .service-grid p,#servicesPage .service-grid small{color:var(--hf-muted)!important}
+#servicesPage .service-grid button,#servicesPage .service-grid .btn{
+  background:var(--hf-gold)!important;color:#172238!important;border:0!important;
+  border-radius:11px!important;font-weight:800!important;
+}
+@media(max-width:600px){
+ #homePage .hero{min-height:440px!important;border-radius:0 0 24px 24px!important}
+ #homePage .hero-copy{padding:46px 20px!important}
+ #homePage .extra{padding:0 12px!important}
+ #servicesPage{padding:28px 13px 44px!important}
+ #servicesPage .service-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:11px!important}
+ #servicesPage .service-grid>*{padding:14px!important;border-radius:16px!important}
+}
+@media(max-width:360px){#servicesPage .service-grid{grid-template-columns:1fr!important}}
 
 </style></head><body>
 <header class="topbar"><div class="brand"><img id="siteLogo" src="assets/homefix-logo.jpg" alt="شعار Home Fix"><div><b>Home Fix</b><small>هوم فيكس • البصرة</small></div></div><nav class="main-nav"><a href="#home" class="nav-link active" data-page="home">الرئيسية</a><a href="#services" class="nav-link" data-page="services">الخدمات</a><a href="#orders" class="nav-link" data-page="orders">طلب خدمة</a><a href="#account" class="nav-link" data-page="account" id="navAccount">اشتراكي</a></nav></header>
