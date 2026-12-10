@@ -1,6 +1,5 @@
 (() => {
-  const cfg=window.HF_FIREBASE_CONFIG||{},owner=(window.HF_ADMIN_EMAIL||'').toLowerCase();
-  const ready=!!(window.firebase&&cfg.apiKey&&cfg.apiKey!=='YOUR_API_KEY'&&cfg.projectId&&cfg.projectId!=='YOUR_PROJECT_ID');
+  const cfg=window.HF_FIREBASE_CONFIG||{},owner=(window.HF_ADMIN_EMAIL||'').trim().toLowerCase();
   const $=id=>document.getElementById(id);
   let auth,db,started=false,editing={services:null,packages:null,offers:null};
   const cols=['services','packages','offers','orders','subscriptions'];
@@ -8,10 +7,24 @@
   const cache={services:[],packages:[],offers:[],orders:[],subscriptions:[],customers:[],renewalRequests:[]};
   const stamp=()=>firebase.firestore.FieldValue.serverTimestamp();
   const msg=(id,text)=>{if($(id))$(id).textContent=text;};
-  if(!ready){msg('loginError','إعداد Firebase غير مكتمل.');return;}
-  firebase.initializeApp(cfg);auth=firebase.auth();db=firebase.firestore();
-  $('login').onclick=async()=>{try{msg('loginError','');await auth.signInWithEmailAndPassword($('email').value.trim(),$('password').value);}catch(e){msg('loginError','تعذر تسجيل الدخول: '+e.message);}};
-  $('logout').onclick=()=>auth.signOut();
+  const loginButton=$('login');
+  if(loginButton) loginButton.addEventListener('click',async()=>{
+    const email=$('email')?.value.trim()||'',password=$('password')?.value||'';
+    msg('loginError','');
+    if(!email||!password){msg('loginError','اكتب البريد الإلكتروني وكلمة المرور أولاً.');return;}
+    if(!auth){msg('loginError','خدمة تسجيل الدخول لم تبدأ. حدّث الصفحة، وإذا استمرت المشكلة افحص تحميل Firebase وإعداداته.');return;}
+    loginButton.disabled=true;loginButton.textContent='جارٍ تسجيل الدخول…';
+    try{await auth.signInWithEmailAndPassword(email,password);}
+    catch(e){const errors={'auth/invalid-email':'صيغة البريد الإلكتروني غير صحيحة.','auth/user-not-found':'لا يوجد حساب بهذا البريد.','auth/wrong-password':'كلمة المرور غير صحيحة.','auth/invalid-credential':'البريد أو كلمة المرور غير صحيحة.','auth/too-many-requests':'محاولات كثيرة؛ انتظر قليلاً ثم حاول مجدداً.','auth/network-request-failed':'تعذر الاتصال بالإنترنت أو بخدمة Firebase.','auth/operation-not-allowed':'تسجيل الدخول بالبريد وكلمة المرور غير مفعّل.'};msg('loginError',(errors[e.code]||('تعذر تسجيل الدخول: '+(e.message||e.code||'خطأ غير معروف'))));}
+    finally{loginButton.disabled=false;loginButton.textContent='دخول آمن';}
+  });
+  $('logout').onclick=()=>auth?.signOut().catch(e=>msg('loginError','تعذر تسجيل الخروج: '+e.message));
+  try{
+    if(!window.firebase||!firebase.auth||!firebase.firestore)throw new Error('لم يتم تحميل مكتبات Firebase كاملة. تحقق من الاتصال بالإنترنت ثم حدّث الصفحة.');
+    if(!cfg.apiKey||!cfg.projectId||!owner)throw new Error('إعداد Firebase أو بريد المالك غير مكتمل في firebase-config.js.');
+    if(!firebase.apps.length)firebase.initializeApp(cfg);
+    auth=firebase.auth();db=firebase.firestore();
+  }catch(e){msg('loginError','تعذر تشغيل لوحة الإدارة: '+e.message);if(loginButton)loginButton.disabled=true;return;}
   auth.onAuthStateChanged(u=>{
     if(!u){$('app').classList.add('hide');$('loginView').classList.remove('hide');$('logout').classList.add('hide');$('who').textContent='';return;}
     if((u.email||'').toLowerCase()!==owner){auth.signOut();msg('loginError','هذا الحساب ليس حساب المالك المصرح.');return;}
