@@ -14,7 +14,16 @@
     if(!email||!password){msg('loginError','اكتب البريد الإلكتروني وكلمة المرور أولاً.');return;}
     if(!auth){msg('loginError','خدمة تسجيل الدخول لم تبدأ. حدّث الصفحة، وإذا استمرت المشكلة افحص تحميل Firebase وإعداداته.');return;}
     loginButton.disabled=true;loginButton.textContent='جارٍ تسجيل الدخول…';
-    try{await auth.signInWithEmailAndPassword(email,password);}
+    try{
+      const credential=await auth.signInWithEmailAndPassword(email,password);
+      const user=credential.user;
+      if((user.email||'').trim().toLowerCase()!==owner){await auth.signOut();msg('loginError','هذا الحساب ليس حساب المالك المصرح.');return;}
+      if(!user.emailVerified){
+        try{await user.sendEmailVerification();msg('loginError','أرسلنا رسالة توثيق جديدة إلى '+user.email+'. افحص الوارد والرسائل غير المرغوب فيها (Spam)، ثم اضغط رابط التوثيق وحاول الدخول مجدداً.');}
+        catch(sendError){msg('loginError','تعذر إرسال رسالة التوثيق: '+(sendError.message||sendError.code||'خطأ غير معروف')+'. تأكد من إعدادات قوالب البريد والنطاقات المصرح بها في Firebase.');}
+        await auth.signOut();return;
+      }
+    }
     catch(e){const errors={'auth/invalid-email':'صيغة البريد الإلكتروني غير صحيحة.','auth/user-not-found':'لا يوجد حساب بهذا البريد.','auth/wrong-password':'كلمة المرور غير صحيحة.','auth/invalid-credential':'البريد أو كلمة المرور غير صحيحة.','auth/too-many-requests':'محاولات كثيرة؛ انتظر قليلاً ثم حاول مجدداً.','auth/network-request-failed':'تعذر الاتصال بالإنترنت أو بخدمة Firebase.','auth/operation-not-allowed':'تسجيل الدخول بالبريد وكلمة المرور غير مفعّل.'};msg('loginError',(errors[e.code]||('تعذر تسجيل الدخول: '+(e.message||e.code||'خطأ غير معروف'))));}
     finally{loginButton.disabled=false;loginButton.textContent='دخول آمن';}
   });
