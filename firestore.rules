@@ -1,0 +1,14 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  function signedIn(){return request.auth != null;}
+  function owner(){return signedIn() && request.auth.token.email == 'homefix121e@gmail.com' && request.auth.token.email_verified == true;}
+  match /services/{id}{allow read: if resource.data.active == true || owner(); allow write: if owner();}
+  match /packages/{id}{allow read: if resource.data.active == true || owner(); allow write: if owner();}
+  match /offers/{id}{allow read: if resource.data.active == true || owner(); allow write: if owner();}
+  match /settings/{id}{allow read: if id == 'public'; allow write: if owner();}
+  match /orders/{id}{allow create: if true; allow read, update, delete: if owner();}
+  match /subscriptions/{id}{allow read: if owner() || (signedIn() && resource.data.uid == request.auth.uid); allow write: if owner();}
+  match /{document=**}{allow read, write: if false;}
+ }
+}
