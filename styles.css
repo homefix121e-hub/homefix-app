@@ -27,3 +27,26 @@ footer{margin-top:55px;padding:24px 6%;background:linear-gradient(110deg,#041f40
 
 /* Home Fix visual identity: navy, orange and white */
 .hero-copy{display:none!important}.hero-art{height:auto;max-height:none;object-fit:contain;display:block;border-radius:22px;background:#061a32}.topbar{border-bottom:3px solid var(--orange)}.brand b{color:var(--orange)}.section h2{color:var(--deep)}.service-card{border-top:3px solid var(--orange)}footer{background:#061a32;border-top:4px solid var(--orange)}
+
+
+/* Global Home Fix wallpaper: visible behind every page and all text */
+html{min-height:100%;background:#eaf1f8}
+body{position:relative;isolation:isolate;min-height:100vh;background:transparent!important}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(rgba(246,250,255,.54),rgba(246,250,255,.60)),url("assets/homefix-home.jpg") center center/cover no-repeat}
+.topbar{background:rgba(255,255,255,.86)!important;backdrop-filter:blur(12px)}
+.panel,.service-card,.request-card,.contact-tile{background:rgba(255,255,255,.86)!important;backdrop-filter:blur(8px)}
+footer{background:rgba(4,31,64,.90)!important;backdrop-filter:blur(10px)}
+.service-picker{border:0;padding:0;margin:12px 0 18px;min-width:0}
+.service-picker legend{font-size:13px;font-weight:800;color:#29445f;margin-bottom:10px}
+.service-picker legend small{font-weight:500;color:#6c7d91}
+.service-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.service-check{display:flex!important;align-items:center;gap:10px;border:1px solid #dbe5ef;border-radius:13px;padding:13px;background:rgba(255,255,255,.78);margin:0!important;cursor:pointer}
+.service-check input{width:19px!important;height:19px;margin:0!important;accent-color:#075da8;flex:0 0 auto}
+.service-check span{font-weight:700}
+.service-check:has(input:checked){border-color:#075da8;background:rgba(232,244,255,.94);box-shadow:0 0 0 2px #075da815}
+@media(max-width:520px){.service-choices{grid-template-columns:1fr}}
+
+/* Let the Home Fix poster remain visible behind text and content throughout the app */
+.hero-copy{background:rgba(255,255,255,.52)!important;backdrop-filter:blur(5px)}
+.topbar{background:rgba(255,255,255,.78)!important}
+.request-card,.service-card,.contact-tile,.panel{background:rgba(255,255,255,.76)!important;backdrop-filter:blur(6px)}
