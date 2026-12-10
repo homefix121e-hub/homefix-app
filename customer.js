@@ -1,8 +1,8 @@
 (() => {
   const cfg = window.HF_FIREBASE_CONFIG || {};
   let auth = null, db = null, user = null;
-  let activePackages = [], paymentMethods = {starcard:true,cash:true}, unsubSubscription = null, unsubRenewals = null;
-  const ready = !!(cfg.apiKey && cfg.apiKey !== "YOUR_API_KEY" && cfg.projectId && cfg.projectId !== "YOUR_PROJECT_ID");
+  let activePackages = [], paymentMethods = {cash:true}, unsubSubscription = null, unsubRenewals = null;
+  const ready = !!(window.firebase && cfg.apiKey && cfg.apiKey !== "YOUR_API_KEY" && cfg.projectId && cfg.projectId !== "YOUR_PROJECT_ID");
   const $ = id => document.getElementById(id);
   const safe = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const demoServices = [['❄️','التبريد والتكييف','تركيب وصيانة وتنظيف المكيفات ومعالجة أعطال التبريد'],['🚰','السباكة','صيانة الحنفيات والأنابيب ومعالجة التسريبات وأعمال السباكة المنزلية'],['⚡','الكهرباء','فحص وإصلاح الأعطال الكهربائية وأعمال التمديدات والصيانة المنزلية']];
@@ -45,7 +45,7 @@
   function renderPackageOptions() {
     const select=$('renewPackage'); if(!select)return;
     select.innerHTML='<option value="">اختر الباقة</option>';
-    activePackages.forEach((p,i)=>{const o=document.createElement('option');o.value=String(i);o.textContent=`${p.name||'باقة'} — ${p.price??0} د.ع / ${p.days||30} يوم`;select.append(o);});
+    activePackages.forEach(p=>{const o=document.createElement('option');o.value=p.id;o.textContent=`${p.name||'باقة'} — ${p.price??0} د.ع / ${p.days||30} يوم`;select.append(o);});
   }
   function dateLabel(v) {
     if(!v)return '—';
@@ -82,16 +82,16 @@
   }
   if(ready){
     db.collection('settings').doc('public').onSnapshot(s=>{
-      const x=s.data()||{},m=x.paymentMethods||{starcard:true,cash:true},c=x.siteContent||{},d=x.siteDesign||{};
-      paymentMethods={starcard:m.starcard!==false,cash:m.cash!==false};
-      const anyPayment=paymentMethods.starcard||paymentMethods.cash;
+      const x=s.data()||{},m=x.paymentMethods||{cash:true},c=x.siteContent||{},d=x.siteDesign||{};
+      paymentMethods={cash:m.cash!==false};
+      const anyPayment=paymentMethods.cash;
       const orderSubmit=$('requestForm')?.querySelector('button[type=submit]');
       if(orderSubmit)orderSubmit.disabled=!anyPayment;
       if(!anyPayment)showNote('formNote','طرق الدفع غير متاحة حالياً. تواصل مع الإدارة.');
       if($('renewBtn'))$('renewBtn').disabled=!anyPayment;
       const renewPay=$('renewPayment');
-      if(renewPay){Array.from(renewPay.options).forEach(o=>{o.disabled=!paymentMethods[o.value];o.hidden=!paymentMethods[o.value];});if(!paymentMethods[renewPay.value])renewPay.value=paymentMethods.cash?'cash':(paymentMethods.starcard?'starcard':'');}
-      document.querySelectorAll('input[name=payment]').forEach(el=>{const row=el.closest('label');row.classList.toggle('hide',(el.value==='starcard'&&!m.starcard)||(el.value==='cash'&&!m.cash));el.required=el.value==='starcard'?!!m.starcard:!!m.cash;});
+      if(renewPay){renewPay.value='cash';renewPay.disabled=!paymentMethods.cash;}
+      document.querySelectorAll('input[name=payment]').forEach(el=>{el.checked=el.value==='cash';el.disabled=!paymentMethods.cash;el.required=el.value==='cash';});
       const setText=(id,v)=>{const el=$(id);if(el&&v)el.textContent=v;};
       $('siteLogo').src=c.logoUrl||'assets/homefix-logo.jpg';$('footerLogo').src=c.logoUrl||'assets/homefix-logo.jpg';$('heroImage').src=c.heroImageUrl||'assets/homefix-home.jpg';
       setText('heroEyebrow',c.heroEyebrow);setText('heroTitle',c.heroTitle);setText('heroSubtitle',c.heroSubtitle);setText('managerName',c.managerName);setText('footerManager',c.managerName);setText('footerText',c.footerText);setText('contactTitle',c.contactTitle);setText('navAccount',c.navAccount);
@@ -107,9 +107,11 @@
       if($('navAccount'))$('navAccount').classList.toggle('hide',d.showAccount===false);
       if(navs[1])navs[1].classList.toggle('hide',d.showServices===false);
       if(navs[2])navs[2].classList.toggle('hide',d.showOrders===false);
+      if(navs[3])navs[3].classList.toggle('hide',d.showAccount===false);
+      const activePage=document.querySelector('.page-screen.active');if(activePage&&activePage.classList.contains('hide'))showPage('home');
     },e=>console.error('settings listener',e));
     db.collection('services').where('active','==',true).onSnapshot(s=>{const a=s.docs.map(d=>d.data());renderServices(a.length?a:demoServices.map(x=>({icon:x[0],name:x[1],description:x[2]})));},()=>renderServices(demoServices.map(x=>({icon:x[0],name:x[1],description:x[2]}))));
-    db.collection('packages').where('active','==',true).onSnapshot(s=>{activePackages=s.docs.map(d=>d.data());renderCards('packages',activePackages,'باقة');renderPackageOptions();},e=>{console.error(e);renderCards('packages',[],'باقة');renderPackageOptions();});
+    db.collection('packages').where('active','==',true).onSnapshot(s=>{activePackages=s.docs.map(d=>({id:d.id,...d.data()}));renderCards('packages',activePackages,'باقة');renderPackageOptions();},e=>{console.error(e);renderCards('packages',[],'باقة');renderPackageOptions();});
     db.collection('offers').where('active','==',true).onSnapshot(s=>renderCards('offers',s.docs.map(d=>d.data()),'عرض'),()=>renderCards('offers',[],'عرض'));
   } else {renderServices(demoServices.map(x=>({icon:x[0],name:x[1],description:x[2]})));renderCards('packages',[],'باقة');renderCards('offers',[],'عرض');}
   const pageTargets={home:'homePage',services:'servicesPage',orders:'ordersPage',account:'accountPage'};
@@ -119,6 +121,7 @@
   $('requestForm').addEventListener('submit',async e=>{
     e.preventDefault();const form=e.currentTarget,formData=new FormData(form),selectedServices=formData.getAll('services');
     if(!selectedServices.length){showNote('formNote','اختار خدمة واحدة على الأقل، وتگدر تختار أكثر من خدمة.');return;}
+    if(formData.get('payment')!=='cash'){showNote('formNote','طريقة الدفع المتاحة حالياً هي الدفع النقدي فقط.');return;}
     if(!db){showNote('formNote','يلزم إعداد Firebase لحفظ الطلبات.');return;}
     const d=Object.fromEntries(formData);d.services=selectedServices;d.service=selectedServices.join('، ');d.createdAt=firebase.firestore.FieldValue.serverTimestamp();d.status='pending';d.uid=user?.uid||null;
     try{await db.collection('orders').add(d);showNote('formNote','وصل طلبك للإدارة بنجاح.');form.reset();}
@@ -136,12 +139,13 @@
   $('renewBtn').onclick=async()=>{
     if(!user)return showNote('renewNote','سجّل الدخول أولاً.');
     if(!db)return showNote('renewNote','اتصال Firebase غير جاهز.');
-    const index=$('renewPackage').value,p=activePackages[Number(index)],paymentMethod=$('renewPayment').value;
-    if(index===''||!p)return showNote('renewNote','اختار باقة صحيحة.');
-    if(!paymentMethods[paymentMethod])return showNote('renewNote','طريقة الدفع المختارة غير متاحة حالياً.');
+    const packageId=$('renewPackage').value,p=activePackages.find(x=>x.id===packageId),paymentMethod='cash';
+    if(!packageId||!p)return showNote('renewNote','اختار باقة صحيحة.');
+    if(!Number.isFinite(Number(p.price))||Number(p.price)<0||!Number.isFinite(Number(p.days))||Number(p.days)<1)return showNote('renewNote','بيانات الباقة غير صحيحة. راجع الإدارة.');
+    if(!paymentMethods.cash)return showNote('renewNote','الدفع النقدي غير متاح حالياً.');
     try{
       const profileSnap=await db.collection('customers').doc(user.uid).get(),profile=profileSnap.data()||{};
-      await db.collection('renewalRequests').add({uid:user.uid,email:user.email||'',customerName:profile.name||user.displayName||'',phone:profile.phone||'',packageName:p.name||'',packagePrice:Number(p.price||0),packageDays:Number(p.days||30),price:Number(p.price||0),paymentMethod,status:'pending',paymentStatus:'unconfirmed',createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+      await db.collection('renewalRequests').add({uid:user.uid,email:user.email||'',customerName:profile.name||user.displayName||'',phone:profile.phone||'',packageId,packageName:p.name||'',packagePrice:Number(p.price),packageDays:Number(p.days),price:Number(p.price),paymentMethod,status:'pending',paymentStatus:'unconfirmed',createdAt:firebase.firestore.FieldValue.serverTimestamp()});
       showNote('renewNote','تم إرسال طلب التجديد. يبقى بانتظار مراجعة الإدارة وتأكيد الدفع.');
     }catch(e){showNote('renewNote','تعذر إرسال الطلب: '+e.message);}
   };

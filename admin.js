@@ -1,6 +1,6 @@
 (() => {
   const cfg=window.HF_FIREBASE_CONFIG||{},owner=(window.HF_ADMIN_EMAIL||'').toLowerCase();
-  const ready=!!(cfg.apiKey&&cfg.apiKey!=='YOUR_API_KEY'&&cfg.projectId&&cfg.projectId!=='YOUR_PROJECT_ID');
+  const ready=!!(window.firebase&&cfg.apiKey&&cfg.apiKey!=='YOUR_API_KEY'&&cfg.projectId&&cfg.projectId!=='YOUR_PROJECT_ID');
   const $=id=>document.getElementById(id);
   let auth,db,started=false,editing={services:null,packages:null,offers:null};
   const cols=['services','packages','offers','orders','subscriptions'];
@@ -15,6 +15,7 @@
   auth.onAuthStateChanged(u=>{
     if(!u){$('app').classList.add('hide');$('loginView').classList.remove('hide');$('logout').classList.add('hide');$('who').textContent='';return;}
     if((u.email||'').toLowerCase()!==owner){auth.signOut();msg('loginError','هذا الحساب ليس حساب المالك المصرح.');return;}
+    if(!u.emailVerified){$('app').classList.add('hide');$('loginView').classList.remove('hide');msg('loginError','يجب توثيق بريد المالك من رسالة Firebase ثم تسجيل الدخول من جديد.');return;}
     $('loginView').classList.add('hide');$('app').classList.remove('hide');$('logout').classList.remove('hide');$('who').textContent=u.email;
     if(!u.emailVerified)msg('appNotice','تنبيه: يجب توثيق بريد المالك حتى تسمح قواعد Firestore بالإدارة.');
     if(!started){started=true;start();}
@@ -45,7 +46,7 @@
     watch('packages',a=>{cache.packages=a;$('packagesList').innerHTML=table(a,[['name','الباقة'],['price','السعر'],['days','المدة'],['active','مفعلة']]);bindActions($('packagesList'),'packages',{name:'pName',price:'pPrice',days:'pDays',description:'pDesc'});});
     watch('offers',a=>{cache.offers=a;$('offersList').innerHTML=table(a,[['name','العرض'],['price','السعر/الخصم'],['active','مفعل']]);bindActions($('offersList'),'offers',{name:'oName',price:'oPrice',description:'oDesc'});});
     watch('orders',a=>{cache.orders=a;$('ordersList').innerHTML=table(a,[['name','الاسم'],['phone','الهاتف'],['service','الخدمة'],['payment','الدفع'],['status','الحالة'],['paymentStatus','حالة الدفع']],false);$('ordersList').querySelectorAll('tbody tr').forEach((tr,i)=>{const x=a[i],td=tr.insertCell(-1);td.innerHTML=`<button data-done="${esc(x.id)}">تأكيد الإنجاز</button> <button class="secondary" data-paid="${esc(x.id)}">تأكيد الدفع</button>`;});$('ordersList').querySelectorAll('[data-done]').forEach(b=>b.onclick=()=>db.collection('orders').doc(b.dataset.done).update({status:'completed',updatedAt:stamp()}).catch(e=>alert(e.message)));$('ordersList').querySelectorAll('[data-paid]').forEach(b=>b.onclick=()=>db.collection('orders').doc(b.dataset.paid).update({paymentStatus:'confirmed',updatedAt:stamp()}).catch(e=>alert(e.message)));});
-    watch('subscriptions',a=>{cache.subscriptions=a;$('subsList').innerHTML=table(a,[['uid','UID'],['packageName','الباقة'],['price','السعر'],['startDate','البداية'],['endDate','الانتهاء'],['status','الحالة']]);bindActions($('subsList'),'subscriptions',{uid:'subUid',packageName:'subPackage',endDate:'subEnd',status:'subStatus'});});
+    watch('subscriptions',a=>{cache.subscriptions=a;$('subsList').innerHTML=table(a,[['uid','UID'],['packageName','الباقة'],['price','السعر'],['startDate','البداية'],['endDate','الانتهاء'],['status','الحالة']]);bindActions($('subsList'),'subscriptions',{uid:'subUid',packageName:'subPackage',price:'subPrice',days:'subDays',startDate:'subStart',endDate:'subEnd',status:'subStatus'});});
     watch('customers',a=>{cache.customers=a;$('customersList').innerHTML=table(a,[['name','الاسم'],['email','البريد'],['phone','الهاتف'],['uid','UID']],false);});
     watch('renewalRequests',a=>{
       cache.renewalRequests=a;
@@ -56,7 +57,7 @@
     });
     Promise.all(cols.map(c=>db.collection(c).get())).then(ss=>{$('stats').innerHTML=ss.map((s,i)=>`<div class="stat"><span>${['الخدمات','الباقات','العروض','الطلبات','الاشتراكات'][i]}</span><b>${s.size}</b></div>`).join('');}).catch(e=>console.error('stats',e));
     db.collection('settings').doc('public').get().then(s=>{
-      const x=s.data()||{};$('setWhatsapp').value=x.whatsapp||'';$('setPhone').value=x.phone||'';$('setEmail').value=x.email||'';$('payStar').checked=x.paymentMethods?.starcard!==false;$('payCash').checked=x.paymentMethods?.cash!==false;
+      const x=s.data()||{};$('setWhatsapp').value=x.whatsapp||'';$('setPhone').value=x.phone||'';$('setEmail').value=x.email||'';$('payCash').checked=x.paymentMethods?.cash!==false;
       const c=x.siteContent||{},d=x.siteDesign||{};
       $('cLogo').value=c.logoUrl||'';$('cHeroImage').value=c.heroImageUrl||'';$('cEyebrow').value=c.heroEyebrow||'خدمات منزلية متكاملة في البصرة';$('cHeroTitle').value=c.heroTitle||'بيتك علينا… والراحة إلك';$('cHeroSubtitle').value=c.heroSubtitle||'صيانة منزلية وخدمات موثوقة، بطلب واحد.';$('cManager').value=c.managerName||'أحمد الجوهري';$('cFooter').value=c.footerText||'Home Fix البصرة';
       $('cContactTitle').value=c.contactTitle||'تواصل ويانا';$('cNavHome').value=c.navHome||'الرئيسية';$('cNavServices').value=c.navServices||'الخدمات';$('cNavOrders').value=c.navOrders||'طلب خدمة';$('cNavAccount').value=c.navAccount||'اشتراكي';
@@ -66,15 +67,21 @@
   }
   async function activateRenewal(id){
     const req=cache.renewalRequests.find(x=>x.id===id);if(!req)return;
+    if(req.paymentMethod!=='cash'){alert('طريقة الدفع لهذا الطلب غير معتمدة.');return;}
+    if(req.status!=='pending'){alert('هذا الطلب تمت معالجته مسبقاً.');return;}
     if(!confirm('تأكدت من استلام المبلغ؟ سيُفعّل الاشتراك بعد التأكيد.'))return;
     try{
+      const packageSnap=await db.collection('packages').doc(req.packageId||'').get();
+      if(!packageSnap.exists||packageSnap.data().active!==true){alert('الباقة لم تعد متاحة. راجع الطلب قبل التفعيل.');return;}
+      const currentPackage=packageSnap.data();
+      if(Number(currentPackage.price)!==Number(req.price)||Number(currentPackage.days)!==Number(req.packageDays)||String(currentPackage.name||'')!==String(req.packageName||'')){alert('بيانات الباقة تغيرت بعد إرسال الطلب. ارفض الطلب واطلب من الزبون إرساله من جديد.');return;}
       const today=new Date();let start=today;
       const existing=await db.collection('subscriptions').where('uid','==',req.uid).limit(1).get();
       let endBase=today;
       if(!existing.empty){const old=existing.docs[0].data().endDate;const oldDate=old?.toDate?old.toDate():new Date(old);if(!Number.isNaN(oldDate.getTime())&&oldDate>today)endBase=oldDate;}
-      const end=new Date(endBase);end.setDate(end.getDate()+Math.max(1,Number(req.packageDays)||30));
+      const end=new Date(endBase);end.setDate(end.getDate()+Number(req.packageDays));
       const fmt=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-      const sub={uid:req.uid,packageName:req.packageName||'',price:Number(req.price||0),startDate:fmt(start),endDate:fmt(end),days:Number(req.packageDays)||30,status:'active',paymentMethod:req.paymentMethod||'',paymentStatus:'confirmed',updatedAt:stamp()};
+      const sub={uid:req.uid,packageName:req.packageName||'',price:Number(req.price||0),startDate:fmt(start),endDate:fmt(end),days:Number(req.packageDays)||30,status:'active',paymentMethod:'cash',paymentStatus:'confirmed',updatedAt:stamp()};
       const batch=db.batch();
       if(existing.empty){sub.createdAt=stamp();batch.set(db.collection('subscriptions').doc(),sub);}else batch.update(existing.docs[0].ref,sub);
       batch.update(db.collection('renewalRequests').doc(id),{status:'approved',paymentStatus:'confirmed',approvedAt:stamp(),updatedAt:stamp()});
@@ -85,17 +92,19 @@
     try{data.active=true;data.updatedAt=stamp();if(editing[col])await db.collection(col).doc(editing[col]).update(data);else{data.createdAt=stamp();await db.collection(col).add(data);}editing[col]=null;alert('تم الحفظ.');}
     catch(e){alert('تعذر الحفظ: '+e.message);}
   }
-  $('saveService').onclick=()=>save('services',{name:$('sName').value.trim(),icon:$('sIcon').value.trim(),imageUrl:$('sImage').value.trim(),price:Number($('sPrice').value||0),description:$('sDesc').value.trim()});
-  $('savePackage').onclick=()=>save('packages',{name:$('pName').value.trim(),price:Number($('pPrice').value||0),days:Number($('pDays').value||30),description:$('pDesc').value.trim()});
+  $('saveService').onclick=()=>{const name=$('sName').value.trim(),price=Number($('sPrice').value||0);if(!name||!Number.isFinite(price)||price<0)return alert('أدخل اسم الخدمة وسعراً صحيحاً.');save('services',{name,icon:$('sIcon').value.trim(),imageUrl:$('sImage').value.trim(),price,description:$('sDesc').value.trim()});};
+  $('savePackage').onclick=()=>{const name=$('pName').value.trim(),price=Number($('pPrice').value),days=Number($('pDays').value);if(!name||!Number.isFinite(price)||price<0||!Number.isInteger(days)||days<1)return alert('أدخل اسم الباقة وسعراً صحيحاً ومدة لا تقل عن يوم.');save('packages',{name,price,days,description:$('pDesc').value.trim()});};
   $('saveOffer').onclick=()=>save('offers',{name:$('oName').value.trim(),price:$('oPrice').value.trim(),description:$('oDesc').value.trim()});
   ['Service','Package','Offer'].forEach((n,i)=>$('cancel'+n).onclick=()=>{const col=cols[i];editing[col]=null;const map={Service:['sName','sIcon','sImage','sPrice','sDesc'],Package:['pName','pPrice','pDays','pDesc'],Offer:['oName','oPrice','oDesc']}[n];map.forEach(id=>$(id).value='');});
   $('saveSub').onclick=async()=>{
     const uid=$('subUid').value.trim();if(!uid)return alert('أدخل UID حساب الزبون.');
-    const data={uid,packageName:$('subPackage').value.trim(),endDate:$('subEnd').value,status:$('subStatus').value,updatedAt:stamp()};
+    const packageName=$('subPackage').value.trim(),price=Number($('subPrice').value),days=Number($('subDays').value),startDate=$('subStart').value,endDate=$('subEnd').value,status=$('subStatus').value;
+    if(!packageName||!Number.isFinite(price)||price<0||!Number.isInteger(days)||days<1||!startDate||!endDate||endDate<startDate)return alert('أكمل بيانات الاشتراك بصورة صحيحة.');
+    const data={uid,packageName,price,days,startDate,endDate,status,paymentMethod:'cash',paymentStatus:'confirmed',updatedAt:stamp()};
     try{const q=await db.collection('subscriptions').where('uid','==',uid).limit(1).get();if(q.empty){data.createdAt=stamp();await db.collection('subscriptions').add(data);}else await q.docs[0].ref.update(data);alert('تم تحديث الاشتراك.');}
     catch(e){alert('تعذر تحديث الاشتراك: '+e.message);}
   };
-  $('saveSettings').onclick=async()=>{try{await db.collection('settings').doc('public').set({whatsapp:$('setWhatsapp').value.trim(),phone:$('setPhone').value.trim(),email:$('setEmail').value.trim(),paymentMethods:{starcard:$('payStar').checked,cash:$('payCash').checked},updatedAt:stamp()},{merge:true});alert('تم حفظ الإعدادات.');}catch(e){alert(e.message);}};
+  $('saveSettings').onclick=async()=>{try{await db.collection('settings').doc('public').set({whatsapp:$('setWhatsapp').value.trim(),phone:$('setPhone').value.trim(),email:$('setEmail').value.trim(),paymentMethods:{cash:$('payCash').checked},updatedAt:stamp()},{merge:true});alert('تم حفظ الإعدادات.');}catch(e){alert(e.message);}};
   $('saveContent').onclick=async()=>{try{const siteContent={logoUrl:$('cLogo').value.trim(),heroImageUrl:$('cHeroImage').value.trim(),heroEyebrow:$('cEyebrow').value.trim(),heroTitle:$('cHeroTitle').value.trim(),heroSubtitle:$('cHeroSubtitle').value.trim(),managerName:$('cManager').value.trim(),footerText:$('cFooter').value.trim(),contactTitle:$('cContactTitle').value.trim(),navHome:$('cNavHome').value.trim(),navServices:$('cNavServices').value.trim(),navOrders:$('cNavOrders').value.trim(),navAccount:$('cNavAccount').value.trim()};await db.collection('settings').doc('public').set({siteContent,updatedAt:stamp()},{merge:true});alert('تم حفظ محتوى الموقع.');}catch(e){alert(e.message);}};
   $('saveDesign').onclick=async()=>{try{const siteDesign={blue:$('dBlue').value,deep:$('dDeep').value,orange:$('dOrange').value,showServices:$('showServices').checked,showPackages:$('showPackages').checked,showOffers:$('showOffers').checked,showHero:$('showHero').checked,showOrders:$('showOrders').checked,showAccount:$('showAccount').checked,showContact:$('showContact').checked};await db.collection('settings').doc('public').set({siteDesign,updatedAt:stamp()},{merge:true});alert('تم حفظ التصميم والأقسام.');}catch(e){alert(e.message);}};
 })();
