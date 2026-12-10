@@ -60,6 +60,10 @@ service cloud.firestore {
       allow read: if owner() || (signedIn() && resource.data.uid == request.auth.uid);
       allow update, delete: if owner();
     }
+
+    match /adminPushTokens/{id} {
+      allow read, write: if owner();
+    }
     match /{document=**} {
       allow read, write: if false;
     }

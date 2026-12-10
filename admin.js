@@ -1,5 +1,7 @@
 (() => {
   const cfg=window.HF_FIREBASE_CONFIG||{},owner=(window.HF_ADMIN_EMAIL||'').trim().toLowerCase();
+  const VAPID_PUBLIC_KEY='BHX1udxtjygErwnocTOwQmdQTuRjxIhACaSSbml1BySaB4GtLRQ7Y7YOPtN2ZC_OspiAE2GxloyXcvc5OmwJEq0';
+  let messagingInstance=null,messagingListenerAdded=false,adminSwRegistration=null;
   const $=id=>document.getElementById(id);
   let auth,db,started=false,editing={services:null,packages:null,offers:null};
   const cols=['services','packages','offers','orders','subscriptions'];
@@ -7,6 +9,56 @@
   const cache={services:[],packages:[],offers:[],orders:[],subscriptions:[],customers:[],renewalRequests:[]};
   const stamp=()=>firebase.firestore.FieldValue.serverTimestamp();
   const msg=(id,text)=>{if($(id))$(id).textContent=text;};
+  function notificationStatus(text){msg('notificationStatus',text);}
+  async function setupAdminNotifications(user,askPermission){
+    try{
+      if(!user || (user.email||'').trim().toLowerCase()!==owner || !user.emailVerified){
+        notificationStatus('يجب تسجيل الدخول بحساب المالك الموثّق لتفعيل الإشعارات.');return;
+      }
+      if(!window.isSecureContext || !('serviceWorker' in navigator) || !('Notification' in window)){
+        notificationStatus('المتصفح أو الاتصال الحالي لا يدعم إشعارات الويب. افتح الموقع عبر HTTPS ومن متصفح مدعوم.');return;
+      }
+      if(askPermission && Notification.permission==='default'){
+        const permission=await Notification.requestPermission();
+        if(permission!=='granted'){notificationStatus('لم يتم السماح بالإشعارات. يمكنك تفعيلها من إعدادات المتصفح.');return;}
+      }
+      if(Notification.permission!=='granted'){
+        notificationStatus('الإشعارات غير مسموحة. فعّل إذن الإشعارات من إعدادات المتصفح ثم أعد المحاولة.');return;
+      }
+      if(!firebase.messaging || !(await firebase.messaging.isSupported())){
+        notificationStatus('خدمة الإشعارات غير مدعومة في هذا المتصفح.');return;
+      }
+      adminSwRegistration=await navigator.serviceWorker.register('./sw.js');
+      await navigator.serviceWorker.ready;
+      messagingInstance=messagingInstance||firebase.messaging();
+      const token=await messagingInstance.getToken({
+        vapidKey:VAPID_PUBLIC_KEY,
+        serviceWorkerRegistration:adminSwRegistration
+      });
+      if(!token)throw new Error('لم يتم إنشاء رمز إشعارات لهذا الجهاز.');
+      const safeTokenId=btoa(token).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+      await db.collection('adminPushTokens').doc(user.uid+'_'+safeTokenId).set({
+        token,uid:user.uid,email:user.email,updatedAt:stamp()
+      },{merge:true});
+      if(!messagingListenerAdded){
+        messagingInstance.onMessage(async payload=>{
+          const title=payload.notification?.title||payload.data?.title||'Home Fix';
+          const body=payload.notification?.body||payload.data?.body||'يوجد تحديث جديد في لوحة الإدارة.';
+          if(adminSwRegistration)await adminSwRegistration.showNotification(title,{
+            body,icon:'./assets/homefix-logo.jpg',badge:'./assets/homefix-logo.jpg',
+            data:{url:payload.data?.url||'./admin.html'}
+          });
+        });
+        messagingListenerAdded=true;
+      }
+      notificationStatus('تم تفعيل إشعارات الإدارة على هذا الجهاز بنجاح.');
+      const btn=$('enableNotifications');if(btn)btn.textContent='الإشعارات مفعّلة';
+    }catch(e){
+      console.error('Admin notifications:',e);
+      notificationStatus('تعذر تفعيل الإشعارات: '+(e.message||e.code||'خطأ غير معروف'));
+    }
+  }
+
   const loginButton=$('login');
   if(loginButton) loginButton.addEventListener('click',async()=>{
     const email=$('email')?.value.trim()||'',password=$('password')?.value||'';
@@ -35,6 +87,7 @@
     if(!cfg.apiKey||!cfg.projectId||!owner)throw new Error('إعداد Firebase أو بريد المالك غير مكتمل في firebase-config.js.');
     if(!firebase.apps.length)firebase.initializeApp(cfg);
     auth=firebase.auth();db=firebase.firestore();
+    $('enableNotifications')?.addEventListener('click',()=>setupAdminNotifications(auth.currentUser,true));
   }catch(e){msg('loginError','تعذر تشغيل لوحة الإدارة: '+e.message);if(loginButton)loginButton.disabled=true;return;}
   auth.onAuthStateChanged(async u=>{
     if(!u){started=false;$('app').classList.add('hide');$('loginView').classList.remove('hide');$('logout').classList.add('hide');$('who').textContent='';return;}
@@ -45,6 +98,7 @@
       if(!u.emailVerified){$('app').classList.add('hide');$('loginView').classList.remove('hide');msg('loginError','بريد المالك غير موثّق بعد. وثّقه ثم سجّل الدخول من جديد.');return;}
       $('loginView').classList.add('hide');$('app').classList.remove('hide');$('logout').classList.remove('hide');$('who').textContent=u.email;
       if(!started){started=true;start();}
+      if('Notification' in window && Notification.permission==='granted')setupAdminNotifications(u,false);
     }catch(e){$('app').classList.add('hide');$('loginView').classList.remove('hide');msg('loginError','تعذر تحديث صلاحية الدخول: '+(e.message||e.code));}
   });
   document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{
@@ -108,7 +162,7 @@
       if(!existing.empty){const old=existing.docs[0].data().endDate;const oldDate=old?.toDate?old.toDate():new Date(old);if(!Number.isNaN(oldDate.getTime())&&oldDate>today)endBase=oldDate;}
       const end=new Date(endBase);end.setDate(end.getDate()+Number(req.packageDays));
       const fmt=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-      const sub={uid:req.uid,packageName:req.packageName||'',price:Number(req.price||0),startDate:fmt(start),endDate:fmt(end),days:Number(req.packageDays)||30,status:'active',paymentMethod:'cash',paymentStatus:'confirmed',updatedAt:stamp()};
+      const sub={uid:req.uid,packageName:req.packageName||'',price:Number(req.price||0),startDate:fmt(start),endDate:fmt(end),days:Number(req.packageDays)||30,status:'active',paymentMethod:'cash',paymentStatus:'confirmed',source:'renewal',updatedAt:stamp()};
       const batch=db.batch();
       if(existing.empty){sub.createdAt=stamp();batch.set(db.collection('subscriptions').doc(),sub);}else batch.update(existing.docs[0].ref,sub);
       batch.update(db.collection('renewalRequests').doc(id),{status:'approved',paymentStatus:'confirmed',approvedAt:stamp(),updatedAt:stamp()});
