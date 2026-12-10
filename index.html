@@ -1,5 +1,43 @@
 <!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0759a8"><title>Home Fix | هوم فيكس البصرة</title><link rel="manifest" href="manifest.json"><link rel="icon" href="assets/homefix-logo.jpg"><link rel="stylesheet" href="styles.css"><style>
 .extra{max-width:1120px;margin:28px auto;padding:0 18px}.panel{background:#fff;border:1px solid #e4ebf3;border-radius:18px;padding:18px;margin:14px 0;box-shadow:0 8px 25px #14345b0b}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}.field{display:grid;gap:7px;margin:10px 0}.field input,.field select,.field textarea{width:100%;padding:12px;border:1px solid #d6e0ec;border-radius:10px;font:inherit}.btn{border:0;border-radius:11px;padding:12px 18px;background:#0759a8;color:white;font:inherit;cursor:pointer}.btn.alt{background:#edf4fb;color:#0759a8}.muted{color:#64748b}.pill{display:inline-block;background:#eaf3ff;color:#0759a8;padding:5px 10px;border-radius:20px;font-size:12px}.price{font-size:20px;font-weight:800;color:#0759a8}.choice{display:flex;gap:10px;align-items:center;border:1px solid #dbe5ef;border-radius:12px;padding:12px}.hide{display:none!important}
+
+/* Home Fix: visual refresh limited to the home and services screens */
+#homePage, #servicesPage{--hf-bg:#071426;--hf-panel:#10233b;--hf-panel2:#142b46;--hf-gold:#d6ad62;--hf-text:#f5f0e6;--hf-muted:#b8c3d1;color:var(--hf-text)}
+#homePage{padding-bottom:24px;background:radial-gradient(ellipse at 50% 0%,#183657 0%,#0a1a2d 48%,#071426 100%)}
+#homePage .hero{position:relative;isolation:isolate;overflow:hidden;min-height:clamp(390px,65vh,650px);display:flex;align-items:center;border-radius:0 0 30px 30px;background:#09182a}
+#homePage .hero-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+#homePage .hero:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(5,16,30,.42),rgba(5,16,30,.9)),linear-gradient(0deg,rgba(5,16,30,.7),transparent 65%)}
+#homePage .hero-copy{width:min(1120px,100%);margin:0 auto;padding:clamp(30px,7vw,82px) 24px;color:#fff}
+#homePage .eyebrow,#servicesPage .eyebrow{color:var(--hf-gold);font-weight:800;letter-spacing:.4px}
+#homePage .hero-copy h1{color:#fff;font-size:clamp(36px,6vw,66px);line-height:1.35;margin:16px 0}
+#homePage .hero-copy h1 em{color:var(--hf-gold);font-style:normal}
+#homePage .hero-copy p{color:#e0e7ef;font-size:clamp(15px,2vw,19px);max-width:560px;line-height:1.9}
+#homePage .manager-line{display:inline-flex;gap:6px;align-items:center;margin-top:16px;padding:10px 16px;border:1px solid rgba(214,173,98,.55);border-radius:30px;background:rgba(7,20,38,.58);color:#f2e4c8}
+#homePage .manager-line strong{color:var(--hf-gold)}
+#homePage .extra{max-width:1160px;margin:26px auto;padding:0 18px}
+#homePage .panel{background:linear-gradient(145deg,#142b46,#0d2037);border:1px solid rgba(214,173,98,.23);border-radius:22px;padding:clamp(18px,3vw,28px);margin:18px 0;box-shadow:0 18px 45px rgba(0,0,0,.2);color:var(--hf-text)}
+#homePage .panel h2{color:#fff;margin-top:8px}
+#homePage .grid{gap:16px}
+#homePage .grid>*{background:rgba(255,255,255,.045);border:1px solid rgba(214,173,98,.18);border-radius:16px;padding:16px;color:var(--hf-text)}
+#homePage .muted{color:var(--hf-muted)}
+#homePage .contact-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+#homePage .contact-tile{display:flex;flex-direction:column;gap:8px;padding:18px;border-radius:16px;text-decoration:none;background:#0b1b30;border:1px solid rgba(214,173,98,.25);color:#fff}
+#homePage .contact-tile>span{font-size:24px;color:var(--hf-gold)}
+#homePage .contact-tile small{color:var(--hf-muted)}
+#servicesPage{min-height:65vh;padding:34px 18px 52px;background:radial-gradient(ellipse at 50% 0%,#183657 0%,#0a1a2d 48%,#071426 100%)}
+#servicesPage .section{max-width:1160px;margin:0 auto}
+#servicesPage .section-head{display:flex;align-items:end;justify-content:space-between;gap:16px;margin:10px 0 26px;padding-bottom:18px;border-bottom:1px solid rgba(214,173,98,.25)}
+#servicesPage .section-head h2{color:#fff;font-size:clamp(25px,4vw,36px);margin:7px 0}
+#servicesPage .tiny-tag{color:var(--hf-gold);border:1px solid rgba(214,173,98,.4);border-radius:30px;padding:7px 13px;font-size:11px;letter-spacing:1px}
+#servicesPage .service-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+#servicesPage .service-grid>*{background:linear-gradient(145deg,#142b46,#0d2037);border:1px solid rgba(214,173,98,.25);border-radius:20px;padding:20px;color:#f5f0e6;box-shadow:0 14px 32px rgba(0,0,0,.2);transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease}
+#servicesPage .service-grid>*:hover{transform:translateY(-4px);border-color:rgba(214,173,98,.65);box-shadow:0 18px 38px rgba(0,0,0,.28)}
+#servicesPage .service-grid h3,#servicesPage .service-grid h2,#servicesPage .service-grid b{color:#fff}
+#servicesPage .service-grid p,#servicesPage .service-grid small{color:var(--hf-muted)}
+#servicesPage .service-grid button,#servicesPage .service-grid .btn{background:var(--hf-gold);color:#172238;border:0;border-radius:11px;font-weight:800}
+@media(max-width:600px){#homePage .hero{min-height:430px;border-radius:0 0 22px 22px}#homePage .hero-copy{padding:44px 20px}#servicesPage{padding:26px 14px 40px}#servicesPage .service-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#servicesPage .service-grid>*{padding:14px;border-radius:16px}}
+@media(max-width:360px){#servicesPage .service-grid{grid-template-columns:1fr}}
+
 </style></head><body>
 <header class="topbar"><div class="brand"><img id="siteLogo" src="assets/homefix-logo.jpg" alt="شعار Home Fix"><div><b>Home Fix</b><small>هوم فيكس • البصرة</small></div></div><nav class="main-nav"><a href="#home" class="nav-link active" data-page="home">الرئيسية</a><a href="#services" class="nav-link" data-page="services">الخدمات</a><a href="#orders" class="nav-link" data-page="orders">طلب خدمة</a><a href="#account" class="nav-link" data-page="account" id="navAccount">اشتراكي</a></nav></header>
 <main><div class="page-screen active" id="homePage"><section class="hero"><img id="heroImage" class="hero-art" src="assets/homefix-home.jpg" alt="Home Fix - كل خدمات الصيانة في مكان واحد"><div class="hero-copy"><span class="eyebrow" id="heroEyebrow">خدمات منزلية متكاملة في البصرة</span><h1 id="heroTitle">بيتك علينا…<br><em>والراحة إلك</em></h1><p id="heroSubtitle">صيانة منزلية وخدمات موثوقة، بطلب واحد.</p><div class="manager-line">بإدارة <strong id="managerName">أحمد الجوهري</strong></div></div></section><section class="extra"><div class="panel" id="packagesSection"><span class="eyebrow">العروض والباقات</span><h2>اختار الباقة المناسبة</h2><div id="packages" class="grid"><p class="muted">جاري تحميل الباقات...</p></div></div><div class="panel" id="offersSection"><h2>عروض هوم فيكس</h2><div id="offers" class="grid"><p class="muted">جاري تحميل العروض...</p></div></div></section><section class="extra panel" id="contactSection"><h2 id="contactTitle">تواصل ويانا</h2><div class="contact-grid"><a class="contact-tile" id="phoneLink" href="#"><span>☎</span><b>اتصال</b><small id="phoneText">اتصل بنا</small></a><a class="contact-tile whatsapp" id="whatsappLink" href="#"><span>◉</span><b>واتساب</b><small>راسلنا مباشرة</small></a><a class="contact-tile" id="emailLink" href="#"><span>✉</span><b>البريد الإلكتروني</b><small id="emailText">راسلنا</small></a></div></section></div>
