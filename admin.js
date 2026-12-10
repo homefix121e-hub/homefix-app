@@ -1,24 +1,101 @@
-(() => {const cfg=window.HF_FIREBASE_CONFIG||{},owner=(window.HF_ADMIN_EMAIL||'').toLowerCase();const ready=cfg.apiKey&&cfg.apiKey!=='YOUR_API_KEY'&&cfg.projectId&&cfg.projectId!=='YOUR_PROJECT_ID';const $=id=>document.getElementById(id);let auth,db,editing={services:null,packages:null,offers:null};const cols=['services','packages','offers','orders','subscriptions'];const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- if(!ready){$('loginError').textContent='إعداد Firebase غير مكتمل. افتح firebase-config.js وأدخل إعدادات مشروع HomeFix.';return;}firebase.initializeApp(cfg);auth=firebase.auth();db=firebase.firestore();
- $('login').onclick=async()=>{try{await auth.signInWithEmailAndPassword($('email').value.trim(),$('password').value);}catch(e){$('loginError').textContent='تعذر تسجيل الدخول: '+e.message;}};$('logout').onclick=()=>auth.signOut();auth.onAuthStateChanged(u=>{if(!u){$('app').classList.add('hide');$('loginView').classList.remove('hide');$('logout').classList.add('hide');$('who').textContent='';return;}if((u.email||'').toLowerCase()!==owner){auth.signOut();$('loginError').textContent='هذا الحساب ليس حساب المالك المصرح.';return;}$('loginView').classList.add('hide');$('app').classList.remove('hide');$('logout').classList.remove('hide');$('who').textContent=u.email;start();});
- document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.tab').forEach(x=>x.classList.add('hide'));$(b.dataset.tab+'Tab').classList.remove('hide');});
- function watch(col,fn){db.collection(col).orderBy('createdAt','desc').onSnapshot(s=>fn(s.docs.map(d=>({id:d.id,...d.data()}))),e=>console.error(col,e));}
- function table(items,fields,actions=true){if(!items.length)return '<p class="muted">لا توجد بيانات.</p>';return `<table><thead><tr>${fields.map(f=>`<th>${f[1]}</th>`).join('')}${actions?'<th>إجراء</th>':''}</tr></thead><tbody>${items.map(x=>`<tr>${fields.map(f=>`<td>${esc(x[f[0]]??'—')}</td>`).join('')}${actions?`<td><div class="row"><button class="secondary" data-edit="${x.id}">تعديل</button><button class="secondary" data-toggle="${x.id}">${x.active===false?'تفعيل':'تعطيل'}</button><button class="danger" data-delete="${x.id}">حذف</button></div></td>`:''}</tr>`).join('')}</tbody></table>`;}
- function bindActions(el,col,fields,formMap){el.querySelectorAll('[data-delete]').forEach(b=>b.onclick=async()=>{if(confirm('متأكد من حذف هذا السجل؟'))await db.collection(col).doc(b.dataset.delete).delete();});
- el.querySelectorAll('[data-toggle]').forEach(b=>b.onclick=async()=>{const x=cache[col].find(y=>y.id===b.dataset.toggle);if(!x)return;await db.collection(col).doc(x.id).update({active:x.active===false,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});});
- el.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{const x=cache[col].find(y=>y.id===b.dataset.edit);editing[col]=x.id;Object.entries(formMap).forEach(([field,id])=>$(id).value=x[field]??'');});}
- const cache={services:[],packages:[],offers:[],orders:[],subscriptions:[]};
- function start(){watch('services',a=>{cache.services=a;$('servicesList').innerHTML=table(a,[['name','الخدمة'],['price','السعر'],['imageUrl','رابط الصورة'],['active','مفعلة']]);bindActions($('servicesList'),'services',null,{name:'sName',icon:'sIcon',imageUrl:'sImage',price:'sPrice',description:'sDesc'});});watch('packages',a=>{cache.packages=a;$('packagesList').innerHTML=table(a,[['name','الباقة'],['price','السعر'],['days','المدة'],['active','مفعلة']]);bindActions($('packagesList'),'packages',null,{name:'pName',price:'pPrice',days:'pDays',description:'pDesc'});});watch('offers',a=>{cache.offers=a;$('offersList').innerHTML=table(a,[['name','العرض'],['price','السعر/الخصم'],['active','مفعل']]);bindActions($('offersList'),'offers',null,{name:'oName',price:'oPrice',description:'oDesc'});});watch('orders',a=>{cache.orders=a;$('ordersList').innerHTML=table(a,[['name','الاسم'],['phone','الهاتف'],['service','الخدمة'],['payment','الدفع'],['status','الحالة']],false);$('ordersList').querySelectorAll('tr').forEach((tr,i)=>{const x=a[i];if(!x)return;const td=tr.insertCell(-1);td.innerHTML=`<button data-done="${x.id}">تأكيد الإنجاز</button> <button class="secondary" data-paid="${x.id}">تأكيد الدفع</button>`;});$('ordersList').querySelectorAll('[data-done]').forEach(b=>b.onclick=()=>db.collection('orders').doc(b.dataset.done).update({status:'completed'}));$('ordersList').querySelectorAll('[data-paid]').forEach(b=>b.onclick=()=>db.collection('orders').doc(b.dataset.paid).update({paymentStatus:'confirmed'}));});watch('subscriptions',a=>{cache.subscriptions=a;$('subsList').innerHTML=table(a,[['uid','UID'],['packageName','الباقة'],['endDate','الانتهاء'],['status','الحالة']]);bindActions($('subsList'),'subscriptions',null,{uid:'subUid',packageName:'subPackage',endDate:'subEnd',status:'subStatus'});});Promise.all(cols.map(c=>db.collection(c).get())).then(ss=>{$('stats').innerHTML=ss.map((s,i)=>`<div class="stat"><span>${['الخدمات','الباقات','العروض','الطلبات','الاشتراكات'][i]}</span><b>${s.size}</b></div>`).join('');});db.collection('settings').doc('public').get().then(s=>{const x=s.data()||{};$('setWhatsapp').value=x.whatsapp||'';$('setPhone').value=x.phone||'';$('setEmail').value=x.email||'';$('payStar').checked=x.paymentMethods?.starcard!==false;$('payCash').checked=x.paymentMethods?.cash!==false;
- const c=x.siteContent||{},d=x.siteDesign||{};
- $('cLogo').value=c.logoUrl||'';$('cHeroImage').value=c.heroImageUrl||'';$('cEyebrow').value=c.heroEyebrow||'خدمات منزلية متكاملة في البصرة';$('cHeroTitle').value=c.heroTitle||'بيتك علينا… والراحة إلك';$('cHeroSubtitle').value=c.heroSubtitle||'صيانة منزلية وخدمات موثوقة، بطلب واحد.';$('cManager').value=c.managerName||'أحمد الجوهري';$('cFooter').value=c.footerText||'Home Fix البصرة';
- $('cContactTitle').value=c.contactTitle||'تواصل ويانا';$('cNavHome').value=c.navHome||'الرئيسية';$('cNavServices').value=c.navServices||'الخدمات';$('cNavOrders').value=c.navOrders||'طلب خدمة';$('cNavAccount').value=c.navAccount||'اشتراكي';
- $('dBlue').value=d.blue||'#0759a8';$('dDeep').value=d.deep||'#062b59';$('dOrange').value=d.orange||'#ff8a16';
- ['showServices','showPackages','showOffers','showHero','showOrders','showAccount','showContact'].forEach(k=>{if($(k))$(k).checked=d[k]!==false;});
- });}
- async function save(col,data){data.active=true;data.updatedAt=firebase.firestore.FieldValue.serverTimestamp();if(editing[col]){await db.collection(col).doc(editing[col]).update(data);}else{data.createdAt=firebase.firestore.FieldValue.serverTimestamp();await db.collection(col).add(data);}editing[col]=null;alert('تم الحفظ.');}
- $('saveService').onclick=()=>save('services',{name:$('sName').value.trim(),icon:$('sIcon').value.trim(),imageUrl:$('sImage').value.trim(),price:Number($('sPrice').value||0),description:$('sDesc').value.trim()});$('savePackage').onclick=()=>save('packages',{name:$('pName').value.trim(),price:Number($('pPrice').value||0),days:Number($('pDays').value||30),description:$('pDesc').value.trim()});$('saveOffer').onclick=()=>save('offers',{name:$('oName').value.trim(),price:$('oPrice').value.trim(),description:$('oDesc').value.trim()});
- ['Service','Package','Offer'].forEach((n,i)=>$('cancel'+n).onclick=()=>{editing[cols[i]]=null;});$('saveSub').onclick=async()=>{const uid=$('subUid').value.trim();if(!uid)return alert('أدخل UID حساب الزبون.');const data={uid,packageName:$('subPackage').value.trim(),endDate:$('subEnd').value,status:$('subStatus').value,updatedAt:firebase.firestore.FieldValue.serverTimestamp()};const q=await db.collection('subscriptions').where('uid','==',uid).limit(1).get();if(q.empty){data.createdAt=firebase.firestore.FieldValue.serverTimestamp();await db.collection('subscriptions').add(data);}else await q.docs[0].ref.update(data);alert('تم تحديث الاشتراك.');};$('saveSettings').onclick=async()=>{await db.collection('settings').doc('public').set({whatsapp:$('setWhatsapp').value.trim(),phone:$('setPhone').value.trim(),email:$('setEmail').value.trim(),paymentMethods:{starcard:$('payStar').checked,cash:$('payCash').checked},updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});alert('تم حفظ الإعدادات.');};
- $('saveContent').onclick=async()=>{const siteContent={logoUrl:$('cLogo').value.trim(),heroImageUrl:$('cHeroImage').value.trim(),heroEyebrow:$('cEyebrow').value.trim(),heroTitle:$('cHeroTitle').value.trim(),heroSubtitle:$('cHeroSubtitle').value.trim(),managerName:$('cManager').value.trim(),footerText:$('cFooter').value.trim(),contactTitle:$('cContactTitle').value.trim(),navHome:$('cNavHome').value.trim(),navServices:$('cNavServices').value.trim(),navOrders:$('cNavOrders').value.trim(),navAccount:$('cNavAccount').value.trim()};await db.collection('settings').doc('public').set({siteContent,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});alert('تم حفظ محتوى الموقع.');};
- $('saveDesign').onclick=async()=>{const siteDesign={blue:$('dBlue').value,deep:$('dDeep').value,orange:$('dOrange').value,showServices:$('showServices').checked,showPackages:$('showPackages').checked,showOffers:$('showOffers').checked,showHero:$('showHero').checked,showOrders:$('showOrders').checked,showAccount:$('showAccount').checked,showContact:$('showContact').checked};await db.collection('settings').doc('public').set({siteDesign,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});alert('تم حفظ التصميم والأقسام.');};
-
+(() => {
+  const cfg=window.HF_FIREBASE_CONFIG||{},owner=(window.HF_ADMIN_EMAIL||'').toLowerCase();
+  const ready=!!(cfg.apiKey&&cfg.apiKey!=='YOUR_API_KEY'&&cfg.projectId&&cfg.projectId!=='YOUR_PROJECT_ID');
+  const $=id=>document.getElementById(id);
+  let auth,db,started=false,editing={services:null,packages:null,offers:null};
+  const cols=['services','packages','offers','orders','subscriptions'];
+  const esc=s=>String(s??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const cache={services:[],packages:[],offers:[],orders:[],subscriptions:[],customers:[],renewalRequests:[]};
+  const stamp=()=>firebase.firestore.FieldValue.serverTimestamp();
+  const msg=(id,text)=>{if($(id))$(id).textContent=text;};
+  if(!ready){msg('loginError','إعداد Firebase غير مكتمل.');return;}
+  firebase.initializeApp(cfg);auth=firebase.auth();db=firebase.firestore();
+  $('login').onclick=async()=>{try{msg('loginError','');await auth.signInWithEmailAndPassword($('email').value.trim(),$('password').value);}catch(e){msg('loginError','تعذر تسجيل الدخول: '+e.message);}};
+  $('logout').onclick=()=>auth.signOut();
+  auth.onAuthStateChanged(u=>{
+    if(!u){$('app').classList.add('hide');$('loginView').classList.remove('hide');$('logout').classList.add('hide');$('who').textContent='';return;}
+    if((u.email||'').toLowerCase()!==owner){auth.signOut();msg('loginError','هذا الحساب ليس حساب المالك المصرح.');return;}
+    $('loginView').classList.add('hide');$('app').classList.remove('hide');$('logout').classList.remove('hide');$('who').textContent=u.email;
+    if(!u.emailVerified)msg('appNotice','تنبيه: يجب توثيق بريد المالك حتى تسمح قواعد Firestore بالإدارة.');
+    if(!started){started=true;start();}
+  });
+  document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{
+    document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));
+    document.querySelectorAll('.tab').forEach(x=>x.classList.add('hide'));
+    const target=$(b.dataset.tab+'Tab');if(target)target.classList.remove('hide');
+  });
+  function sortRows(rows){return rows.sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));}
+  function watch(col,fn){
+    return db.collection(col).onSnapshot(s=>fn(sortRows(s.docs.map(d=>({id:d.id,...d.data()})))),e=>{
+      console.error(col,e);const target=({services:'servicesList',packages:'packagesList',offers:'offersList',orders:'ordersList',subscriptions:'subsList',customers:'customersList',renewalRequests:'renewalsList'})[col];
+      if(target)$(target).innerHTML=`<p class="notice">تعذر تحميل البيانات: ${esc(e.message)}</p>`;
+    });
+  }
+  function table(items,fields,actions=true){
+    if(!items.length)return '<p class="muted">لا توجد بيانات.</p>';
+    return `<div style="overflow-x:auto"><table><thead><tr>${fields.map(f=>`<th>${f[1]}</th>`).join('')}${actions?'<th>إجراء</th>':''}</tr></thead><tbody>${items.map(x=>`<tr>${fields.map(f=>`<td>${esc(x[f[0]])}</td>`).join('')}${actions?`<td><div class="row"><button class="secondary" data-edit="${esc(x.id)}">تعديل</button><button class="secondary" data-toggle="${esc(x.id)}">${x.active===false?'تفعيل':'تعطيل'}</button><button class="danger" data-delete="${esc(x.id)}">حذف</button></div></td>`:''}</tr>`).join('')}</tbody></table></div>`;
+  }
+  function bindActions(el,col,formMap){
+    el.querySelectorAll('[data-delete]').forEach(b=>b.onclick=async()=>{if(confirm('متأكد من حذف هذا السجل؟'))try{await db.collection(col).doc(b.dataset.delete).delete();}catch(e){alert('تعذر الحذف: '+e.message);}});
+    el.querySelectorAll('[data-toggle]').forEach(b=>b.onclick=async()=>{const x=cache[col].find(y=>y.id===b.dataset.toggle);if(!x)return;try{await db.collection(col).doc(x.id).update({active:x.active===false,updatedAt:stamp()});}catch(e){alert('تعذر تحديث الحالة: '+e.message);}});
+    el.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{const x=cache[col].find(y=>y.id===b.dataset.edit);if(!x)return;editing[col]=x.id;Object.entries(formMap).forEach(([field,id])=>{if($(id))$(id).value=x[field]??'';});});
+  }
+  function start(){
+    watch('services',a=>{cache.services=a;$('servicesList').innerHTML=table(a,[['name','الخدمة'],['price','السعر'],['imageUrl','رابط الصورة'],['active','مفعلة']]);bindActions($('servicesList'),'services',{name:'sName',icon:'sIcon',imageUrl:'sImage',price:'sPrice',description:'sDesc'});});
+    watch('packages',a=>{cache.packages=a;$('packagesList').innerHTML=table(a,[['name','الباقة'],['price','السعر'],['days','المدة'],['active','مفعلة']]);bindActions($('packagesList'),'packages',{name:'pName',price:'pPrice',days:'pDays',description:'pDesc'});});
+    watch('offers',a=>{cache.offers=a;$('offersList').innerHTML=table(a,[['name','العرض'],['price','السعر/الخصم'],['active','مفعل']]);bindActions($('offersList'),'offers',{name:'oName',price:'oPrice',description:'oDesc'});});
+    watch('orders',a=>{cache.orders=a;$('ordersList').innerHTML=table(a,[['name','الاسم'],['phone','الهاتف'],['service','الخدمة'],['payment','الدفع'],['status','الحالة'],['paymentStatus','حالة الدفع']],false);$('ordersList').querySelectorAll('tbody tr').forEach((tr,i)=>{const x=a[i],td=tr.insertCell(-1);td.innerHTML=`<button data-done="${esc(x.id)}">تأكيد الإنجاز</button> <button class="secondary" data-paid="${esc(x.id)}">تأكيد الدفع</button>`;});$('ordersList').querySelectorAll('[data-done]').forEach(b=>b.onclick=()=>db.collection('orders').doc(b.dataset.done).update({status:'completed',updatedAt:stamp()}).catch(e=>alert(e.message)));$('ordersList').querySelectorAll('[data-paid]').forEach(b=>b.onclick=()=>db.collection('orders').doc(b.dataset.paid).update({paymentStatus:'confirmed',updatedAt:stamp()}).catch(e=>alert(e.message)));});
+    watch('subscriptions',a=>{cache.subscriptions=a;$('subsList').innerHTML=table(a,[['uid','UID'],['packageName','الباقة'],['price','السعر'],['startDate','البداية'],['endDate','الانتهاء'],['status','الحالة']]);bindActions($('subsList'),'subscriptions',{uid:'subUid',packageName:'subPackage',endDate:'subEnd',status:'subStatus'});});
+    watch('customers',a=>{cache.customers=a;$('customersList').innerHTML=table(a,[['name','الاسم'],['email','البريد'],['phone','الهاتف'],['uid','UID']],false);});
+    watch('renewalRequests',a=>{
+      cache.renewalRequests=a;
+      if(!a.length){$('renewalsList').innerHTML='<p class="muted">لا توجد طلبات تجديد حالياً.</p>';return;}
+      $('renewalsList').innerHTML=`<div style="overflow-x:auto"><table><thead><tr><th>الزبون</th><th>الباقة</th><th>المدة</th><th>السعر</th><th>الدفع</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody>${a.map(x=>`<tr><td>${esc(x.customerName||x.email)}<br>${esc(x.phone)}<br><small>${esc(x.uid)}</small></td><td>${esc(x.packageName)}</td><td>${esc(x.packageDays)} يوم</td><td>${esc(x.price)} د.ع</td><td>${esc(x.paymentMethod)}<br>${esc(x.paymentStatus||'غير مؤكد')}</td><td>${esc(({pending:'بانتظار المراجعة',approved:'مفعّل',rejected:'مرفوض'}[x.status]||x.status))}</td><td><div class="row"><button data-approve="${esc(x.id)}" ${x.status==='approved'?'disabled':''}>تأكيد الدفع والتفعيل</button><button class="danger" data-reject="${esc(x.id)}">رفض</button></div></td></tr>`).join('')}</tbody></table></div>`;
+      $('renewalsList').querySelectorAll('[data-approve]').forEach(b=>b.onclick=()=>activateRenewal(b.dataset.approve));
+      $('renewalsList').querySelectorAll('[data-reject]').forEach(b=>b.onclick=async()=>{if(!confirm('تأكيد رفض طلب التجديد؟'))return;try{await db.collection('renewalRequests').doc(b.dataset.reject).update({status:'rejected',updatedAt:stamp()});}catch(e){alert('تعذر رفض الطلب: '+e.message);}});
+    });
+    Promise.all(cols.map(c=>db.collection(c).get())).then(ss=>{$('stats').innerHTML=ss.map((s,i)=>`<div class="stat"><span>${['الخدمات','الباقات','العروض','الطلبات','الاشتراكات'][i]}</span><b>${s.size}</b></div>`).join('');}).catch(e=>console.error('stats',e));
+    db.collection('settings').doc('public').get().then(s=>{
+      const x=s.data()||{};$('setWhatsapp').value=x.whatsapp||'';$('setPhone').value=x.phone||'';$('setEmail').value=x.email||'';$('payStar').checked=x.paymentMethods?.starcard!==false;$('payCash').checked=x.paymentMethods?.cash!==false;
+      const c=x.siteContent||{},d=x.siteDesign||{};
+      $('cLogo').value=c.logoUrl||'';$('cHeroImage').value=c.heroImageUrl||'';$('cEyebrow').value=c.heroEyebrow||'خدمات منزلية متكاملة في البصرة';$('cHeroTitle').value=c.heroTitle||'بيتك علينا… والراحة إلك';$('cHeroSubtitle').value=c.heroSubtitle||'صيانة منزلية وخدمات موثوقة، بطلب واحد.';$('cManager').value=c.managerName||'أحمد الجوهري';$('cFooter').value=c.footerText||'Home Fix البصرة';
+      $('cContactTitle').value=c.contactTitle||'تواصل ويانا';$('cNavHome').value=c.navHome||'الرئيسية';$('cNavServices').value=c.navServices||'الخدمات';$('cNavOrders').value=c.navOrders||'طلب خدمة';$('cNavAccount').value=c.navAccount||'اشتراكي';
+      $('dBlue').value=d.blue||'#0759a8';$('dDeep').value=d.deep||'#062b59';$('dOrange').value=d.orange||'#ff8a16';
+      ['showServices','showPackages','showOffers','showHero','showOrders','showAccount','showContact'].forEach(k=>{if($(k))$(k).checked=d[k]!==false;});
+    }).catch(e=>console.error('settings',e));
+  }
+  async function activateRenewal(id){
+    const req=cache.renewalRequests.find(x=>x.id===id);if(!req)return;
+    if(!confirm('تأكدت من استلام المبلغ؟ سيُفعّل الاشتراك بعد التأكيد.'))return;
+    try{
+      const today=new Date();let start=today;
+      const existing=await db.collection('subscriptions').where('uid','==',req.uid).limit(1).get();
+      let endBase=today;
+      if(!existing.empty){const old=existing.docs[0].data().endDate;const oldDate=old?.toDate?old.toDate():new Date(old);if(!Number.isNaN(oldDate.getTime())&&oldDate>today)endBase=oldDate;}
+      const end=new Date(endBase);end.setDate(end.getDate()+Math.max(1,Number(req.packageDays)||30));
+      const fmt=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+      const sub={uid:req.uid,packageName:req.packageName||'',price:Number(req.price||0),startDate:fmt(start),endDate:fmt(end),days:Number(req.packageDays)||30,status:'active',paymentMethod:req.paymentMethod||'',paymentStatus:'confirmed',updatedAt:stamp()};
+      const batch=db.batch();
+      if(existing.empty){sub.createdAt=stamp();batch.set(db.collection('subscriptions').doc(),sub);}else batch.update(existing.docs[0].ref,sub);
+      batch.update(db.collection('renewalRequests').doc(id),{status:'approved',paymentStatus:'confirmed',approvedAt:stamp(),updatedAt:stamp()});
+      await batch.commit();alert('تم تأكيد الدفع وتفعيل الاشتراك.');
+    }catch(e){alert('تعذر تفعيل الاشتراك: '+e.message);}
+  }
+  async function save(col,data){
+    try{data.active=true;data.updatedAt=stamp();if(editing[col])await db.collection(col).doc(editing[col]).update(data);else{data.createdAt=stamp();await db.collection(col).add(data);}editing[col]=null;alert('تم الحفظ.');}
+    catch(e){alert('تعذر الحفظ: '+e.message);}
+  }
+  $('saveService').onclick=()=>save('services',{name:$('sName').value.trim(),icon:$('sIcon').value.trim(),imageUrl:$('sImage').value.trim(),price:Number($('sPrice').value||0),description:$('sDesc').value.trim()});
+  $('savePackage').onclick=()=>save('packages',{name:$('pName').value.trim(),price:Number($('pPrice').value||0),days:Number($('pDays').value||30),description:$('pDesc').value.trim()});
+  $('saveOffer').onclick=()=>save('offers',{name:$('oName').value.trim(),price:$('oPrice').value.trim(),description:$('oDesc').value.trim()});
+  ['Service','Package','Offer'].forEach((n,i)=>$('cancel'+n).onclick=()=>{const col=cols[i];editing[col]=null;const map={Service:['sName','sIcon','sImage','sPrice','sDesc'],Package:['pName','pPrice','pDays','pDesc'],Offer:['oName','oPrice','oDesc']}[n];map.forEach(id=>$(id).value='');});
+  $('saveSub').onclick=async()=>{
+    const uid=$('subUid').value.trim();if(!uid)return alert('أدخل UID حساب الزبون.');
+    const data={uid,packageName:$('subPackage').value.trim(),endDate:$('subEnd').value,status:$('subStatus').value,updatedAt:stamp()};
+    try{const q=await db.collection('subscriptions').where('uid','==',uid).limit(1).get();if(q.empty){data.createdAt=stamp();await db.collection('subscriptions').add(data);}else await q.docs[0].ref.update(data);alert('تم تحديث الاشتراك.');}
+    catch(e){alert('تعذر تحديث الاشتراك: '+e.message);}
+  };
+  $('saveSettings').onclick=async()=>{try{await db.collection('settings').doc('public').set({whatsapp:$('setWhatsapp').value.trim(),phone:$('setPhone').value.trim(),email:$('setEmail').value.trim(),paymentMethods:{starcard:$('payStar').checked,cash:$('payCash').checked},updatedAt:stamp()},{merge:true});alert('تم حفظ الإعدادات.');}catch(e){alert(e.message);}};
+  $('saveContent').onclick=async()=>{try{const siteContent={logoUrl:$('cLogo').value.trim(),heroImageUrl:$('cHeroImage').value.trim(),heroEyebrow:$('cEyebrow').value.trim(),heroTitle:$('cHeroTitle').value.trim(),heroSubtitle:$('cHeroSubtitle').value.trim(),managerName:$('cManager').value.trim(),footerText:$('cFooter').value.trim(),contactTitle:$('cContactTitle').value.trim(),navHome:$('cNavHome').value.trim(),navServices:$('cNavServices').value.trim(),navOrders:$('cNavOrders').value.trim(),navAccount:$('cNavAccount').value.trim()};await db.collection('settings').doc('public').set({siteContent,updatedAt:stamp()},{merge:true});alert('تم حفظ محتوى الموقع.');}catch(e){alert(e.message);}};
+  $('saveDesign').onclick=async()=>{try{const siteDesign={blue:$('dBlue').value,deep:$('dDeep').value,orange:$('dOrange').value,showServices:$('showServices').checked,showPackages:$('showPackages').checked,showOffers:$('showOffers').checked,showHero:$('showHero').checked,showOrders:$('showOrders').checked,showAccount:$('showAccount').checked,showContact:$('showContact').checked};await db.collection('settings').doc('public').set({siteDesign,updatedAt:stamp()},{merge:true});alert('تم حفظ التصميم والأقسام.');}catch(e){alert(e.message);}};
 })();

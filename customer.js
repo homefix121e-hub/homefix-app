@@ -1,32 +1,149 @@
-
 (() => {
- const cfg=window.HF_FIREBASE_CONFIG||{};let auth=null,db=null,user=null;
- const ready=cfg.apiKey&&cfg.apiKey!=="YOUR_API_KEY"&&cfg.projectId&&cfg.projectId!=="YOUR_PROJECT_ID";
- if(ready){firebase.initializeApp(cfg);auth=firebase.auth();db=firebase.firestore();auth.onAuthStateChanged(u=>{user=u;renderAccount();});}
- const $=id=>document.getElementById(id);const safe=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- const demoServices=[['❄️','التبريد والتكييف','تركيب وصيانة وتنظيف المكيفات ومعالجة أعطال التبريد'],['🚰','السباكة','صيانة الحنفيات والأنابيب ومعالجة التسريبات وأعمال السباكة المنزلية'],['⚡','الكهرباء','فحص وإصلاح الأعطال الكهربائية وأعمال التمديدات والصيانة المنزلية']];
- function renderServices(items){$('services').innerHTML='';$('serviceChoices').innerHTML='';items.forEach((s,i)=>{const icon=s.icon||'🛠️',name=s.name||s.title,desc=s.description||'';const card=document.createElement('article');card.className='service-card';const visual=s.imageUrl?`<img src="${safe(s.imageUrl)}" alt="${safe(name)}" style="width:72px;height:72px;object-fit:cover;border-radius:16px">`:`<div class="service-icon">${safe(icon)}</div>`;card.innerHTML=`${visual}<h3>${safe(name)}</h3><p>${safe(desc)}</p>${s.price?`<b class="price">${safe(s.price)} د.ع</b>`:''}`;$('services').append(card);const label=document.createElement('label');label.className='service-check';const input=document.createElement('input');input.type='checkbox';input.name='services';input.value=name;const text=document.createElement('span');text.textContent=`${icon} ${name}`;label.append(input,text);$('serviceChoices').append(label);});if(!items.length)$('serviceChoices').innerHTML='<p class="muted">لا توجد خدمات متاحة حالياً.</p>'; }
- function renderCards(id,items,kind){$(id).innerHTML=items.length?'':'<p class="muted">لا توجد بيانات منشورة حالياً.</p>';items.forEach(x=>{const d=document.createElement('div');d.className='panel';d.innerHTML=`<span class="pill">${kind}</span><h3>${safe(x.name||x.title)}</h3><p>${safe(x.description||'')}</p>${x.price?`<div class="price">${safe(x.price)} د.ع</div>`:''}`;$(id).append(d);});}
- if(ready){db.collection('settings').doc('public').onSnapshot(s=>{const x=s.data()||{},m=x.paymentMethods||{starcard:true,cash:true},c=x.siteContent||{},d=x.siteDesign||{};
- document.querySelectorAll('input[name=payment]').forEach(el=>{const row=el.closest('label');row.classList.toggle('hide',(el.value==='starcard'&&!m.starcard)||(el.value==='cash'&&!m.cash));el.required=el.value==='starcard'?!!m.starcard:!!m.cash;});
- const setText=(id,v)=>{const el=$(id);if(el&&v)el.textContent=v;};
- if($('siteLogo'))$('siteLogo').src=c.logoUrl||'assets/homefix-logo.jpg';if($('footerLogo'))$('footerLogo').src=c.logoUrl||'assets/homefix-logo.jpg';
- if($('heroImage'))$('heroImage').src=c.heroImageUrl||'assets/homefix-home.jpg';
- setText('heroEyebrow',c.heroEyebrow);setText('heroTitle',c.heroTitle);setText('heroSubtitle',c.heroSubtitle);setText('managerName',c.managerName);setText('footerManager',c.managerName);setText('footerText',c.footerText);setText('contactTitle',c.contactTitle);
- const navText=(id,v)=>{const el=$(id);if(el&&v)el.textContent=v;};
- navText('navAccount',c.navAccount);const navs=document.querySelectorAll('.nav-link');if(navs[0]&&c.navHome)navs[0].textContent=c.navHome;if(navs[1]&&c.navServices)navs[1].textContent=c.navServices;if(navs[2]&&c.navOrders)navs[2].textContent=c.navOrders;
- const link=(id,prefix,value)=>{const el=$(id);if(!el)return;if(value){el.href=prefix+value;el.classList.remove('hide');}else{el.href='#';}};
- link('phoneLink','tel:',x.phone);link('whatsappLink','https://wa.me/',(x.whatsapp||'').replace(/[^0-9]/g,''));link('emailLink','mailto:',x.email);if($('phoneText'))$('phoneText').textContent=x.phone||'اتصل بنا';if($('emailText'))$('emailText').textContent=x.email||'راسلنا';
- const root=document.documentElement.style;if(d.blue)root.setProperty('--blue',d.blue);if(d.deep)root.setProperty('--deep',d.deep);if(d.orange)root.setProperty('--orange',d.orange);
- const toggle=(id,show)=>{const el=$(id);if(el)el.classList.toggle('hide',show===false);};
- toggle('servicesPage',d.showServices);toggle('packagesSection',d.showPackages);toggle('offersSection',d.showOffers);toggle('homePage',true);toggle('ordersPage',d.showOrders);toggle('accountPage',d.showAccount);toggle('contactSection',d.showContact);toggle('heroImage',d.showHero);if($('heroImage')&&$('heroImage').closest('.hero'))$('heroImage').closest('.hero').classList.toggle('hide',d.showHero===false);
- });db.collection('services').where('active','==',true).onSnapshot(s=>{const items=s.docs.map(d=>d.data());renderServices(items.length?items:demoServices.map(x=>({icon:x[0],name:x[1],description:x[2]})));},()=>renderServices(demoServices.map(x=>({icon:x[0],name:x[1],description:x[2]}))));db.collection('packages').where('active','==',true).onSnapshot(s=>renderCards('packages',s.docs.map(d=>d.data()),'باقة'),()=>renderCards('packages',[],'باقة'));db.collection('offers').where('active','==',true).onSnapshot(s=>renderCards('offers',s.docs.map(d=>d.data()),'عرض'),()=>renderCards('offers',[],'عرض'));}else{renderServices(demoServices.map(x=>({icon:x[0],name:x[1],description:x[2]})));renderCards('packages',[],'باقة');renderCards('offers',[],'عرض');}
- const pageTargets={home:'homePage',services:'servicesPage',orders:'ordersPage',account:'accountPage'};function showPage(page){const id=pageTargets[page]||'homePage';document.querySelectorAll('.page-screen').forEach(x=>x.classList.remove('active'));const target=$(id);if(target)target.classList.add('active');document.querySelectorAll('.nav-link').forEach(n=>n.classList.toggle('active',n.dataset.page===(pageTargets[page]?page:'home')));history.replaceState(null,'','#'+(pageTargets[page]?page:'home'));window.scrollTo(0,0);}document.querySelectorAll('.nav-link').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();showPage(a.dataset.page);}));const initialPage=location.hash.replace('#','');if(pageTargets[initialPage]&&initialPage!=='home')showPage(initialPage);
- const requestForm=$('requestForm');
- if(requestForm)requestForm.addEventListener('submit',async e=>{e.preventDefault();const form=e.currentTarget;const formData=new FormData(form);const selectedServices=formData.getAll('services');if(!selectedServices.length){$('formNote').textContent='اختار خدمة واحدة على الأقل، وتگدر تختار أكثر من خدمة.';return;}if(!db){$('formNote').textContent='المعاينة تعمل، لكن يلزم إعداد Firebase لحفظ الطلبات.';return;}const d=Object.fromEntries(formData);d.services=selectedServices;d.service=selectedServices.join('، ');d.createdAt=firebase.firestore.FieldValue.serverTimestamp();d.status='pending';d.uid=user?.uid||null;try{await db.collection('orders').add(d);$('formNote').textContent='وصل طلبك للإدارة بنجاح.';form.reset();}catch(err){$('formNote').textContent='تعذر إرسال الطلب: '+err.message;}});
- if($('loginBtn'))$('loginBtn').onclick=async()=>{if(!auth)return alert('أكمل إعداد Firebase أولاً.');try{await auth.signInWithEmailAndPassword($('userEmail').value,$('userPassword').value);}catch(e){alert(e.message);}};
- if($('signupBtn'))$('signupBtn').onclick=async()=>{if(!auth)return alert('أكمل إعداد Firebase أولاً.');try{await auth.createUserWithEmailAndPassword($('userEmail').value,$('userPassword').value);alert('تم إنشاء الحساب.');}catch(e){alert(e.message);}};
- if($('logoutBtn'))$('logoutBtn').onclick=()=>auth?.signOut();
- function renderAccount(){if(!user){if($('authBox'))$('authBox').classList.remove('hide');if($('accountInfo'))$('accountInfo').classList.add('hide');return;}if($('authBox'))$('authBox').classList.add('hide');if($('accountInfo'))$('accountInfo').classList.remove('hide');if($('accountText'))$('accountText').textContent='تم تسجيل الدخول: '+user.email+' — جاري جلب بيانات الاشتراك.';if(db)db.collection('subscriptions').where('uid','==',user.uid).limit(1).onSnapshot(s=>{if(!s.empty){const x=s.docs[0].data();$('accountText').textContent=`حسابك: ${user.email} | الباقة: ${x.packageName||'—'} | الحالة: ${x.status||'—'} | ينتهي الاشتراك: ${x.endDate||'—'}`;}else $('accountText').textContent='لا يوجد اشتراك مسجل لهذا الحساب حالياً.';});}
- if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+  const cfg = window.HF_FIREBASE_CONFIG || {};
+  let auth = null, db = null, user = null;
+  let activePackages = [], paymentMethods = {starcard:true,cash:true}, unsubSubscription = null, unsubRenewals = null;
+  const ready = !!(cfg.apiKey && cfg.apiKey !== "YOUR_API_KEY" && cfg.projectId && cfg.projectId !== "YOUR_PROJECT_ID");
+  const $ = id => document.getElementById(id);
+  const safe = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const demoServices = [['❄️','التبريد والتكييف','تركيب وصيانة وتنظيف المكيفات ومعالجة أعطال التبريد'],['🚰','السباكة','صيانة الحنفيات والأنابيب ومعالجة التسريبات وأعمال السباكة المنزلية'],['⚡','الكهرباء','فحص وإصلاح الأعطال الكهربائية وأعمال التمديدات والصيانة المنزلية']];
+  const showNote = (id, msg) => { const el=$(id); if(el) el.textContent=msg; };
+  if (ready) {
+    firebase.initializeApp(cfg);
+    auth = firebase.auth();
+    db = firebase.firestore();
+    auth.onAuthStateChanged(async u => {
+      user = u || null;
+      renderAccount();
+      if (u) {
+        try {
+          const ref = db.collection('customers').doc(u.uid);
+          const snap = await ref.get();
+          if (!snap.exists) await ref.set({uid:u.uid,email:u.email||'',name:u.displayName||'',createdAt:firebase.firestore.FieldValue.serverTimestamp(),updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+        } catch (e) { showNote('authNote','تعذر تحميل ملف الحساب: '+e.message); }
+      }
+    });
+  }
+  function renderServices(items) {
+    $('services').innerHTML=''; $('serviceChoices').innerHTML='';
+    items.forEach(s=>{
+      const icon=s.icon||'🛠️', name=s.name||s.title||'خدمة', desc=s.description||'';
+      const card=document.createElement('article'); card.className='service-card';
+      const visual=s.imageUrl?`<img src="${safe(s.imageUrl)}" alt="${safe(name)}" style="width:72px;height:72px;object-fit:cover;border-radius:16px">`:`<div class="service-icon">${safe(icon)}</div>`;
+      card.innerHTML=`${visual}<h3>${safe(name)}</h3><p>${safe(desc)}</p>${s.price?`<b class="price">${safe(s.price)} د.ع</b>`:''}`;
+      $('services').append(card);
+      const label=document.createElement('label'); label.className='service-check';
+      const input=document.createElement('input'); input.type='checkbox'; input.name='services'; input.value=name;
+      const text=document.createElement('span'); text.textContent=`${icon} ${name}`;
+      label.append(input,text); $('serviceChoices').append(label);
+    });
+    if(!items.length) $('serviceChoices').innerHTML='<p class="muted">لا توجد خدمات متاحة حالياً.</p>';
+  }
+  function renderCards(id,items,kind) {
+    const root=$(id); root.innerHTML=items.length?'':'<p class="muted">لا توجد بيانات منشورة حالياً.</p>';
+    items.forEach(x=>{const d=document.createElement('div');d.className='panel';d.innerHTML=`<span class="pill">${kind}</span><h3>${safe(x.name||x.title)}</h3><p>${safe(x.description||'')}</p>${x.price?`<div class="price">${safe(x.price)} د.ع</div>`:''}`;root.append(d);});
+  }
+  function renderPackageOptions() {
+    const select=$('renewPackage'); if(!select)return;
+    select.innerHTML='<option value="">اختر الباقة</option>';
+    activePackages.forEach((p,i)=>{const o=document.createElement('option');o.value=String(i);o.textContent=`${p.name||'باقة'} — ${p.price??0} د.ع / ${p.days||30} يوم`;select.append(o);});
+  }
+  function dateLabel(v) {
+    if(!v)return '—';
+    let d;
+    if(typeof v.toDate==='function') d=v.toDate();
+    else if(v instanceof Date) d=v;
+    else d=new Date(v);
+    return Number.isNaN(d.getTime())?String(v):d.toLocaleDateString('ar-IQ');
+  }
+  function watchAccount() {
+    if(unsubSubscription){unsubSubscription();unsubSubscription=null;}
+    if(unsubRenewals){unsubRenewals();unsubRenewals=null;}
+    if(!user)return;
+    unsubSubscription=db.collection('subscriptions').where('uid','==',user.uid).limit(1).onSnapshot(s=>{
+      if(s.empty){$('accountText').innerHTML='<p>لا يوجد اشتراك مسجل لحسابك حالياً.</p>';return;}
+      const x=s.docs[0].data(), rawEnd=x.endDate?.toDate?x.endDate.toDate():new Date(x.endDate);
+      const end=Number.isNaN(rawEnd.getTime())?rawEnd:new Date(rawEnd.getFullYear(),rawEnd.getMonth(),rawEnd.getDate());
+      const now=new Date(), today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+      const days=Number.isNaN(end.getTime())?null:Math.max(0,Math.round((end.getTime()-today.getTime())/86400000));
+      const status=x.status==='active'&&days===0?'منتهي':({active:'فعّال',pending:'بانتظار التفعيل',expired:'منتهي',suspended:'موقوف'}[x.status]||x.status||'غير محدد');
+      $('accountText').innerHTML=`<div class="grid"><div class="panel"><b>الباقة</b><p>${safe(x.packageName||'—')}</p></div><div class="panel"><b>السعر</b><p>${safe(x.price??'—')} د.ع</p></div><div class="panel"><b>بداية الاشتراك</b><p>${safe(dateLabel(x.startDate))}</p></div><div class="panel"><b>نهاية الاشتراك</b><p>${safe(dateLabel(x.endDate))}</p></div><div class="panel"><b>الأيام المتبقية</b><p>${days===null?'—':days+' يوم'}</p></div><div class="panel"><b>الحالة</b><p>${safe(status)}</p></div></div>`;
+    },e=>showNote('renewNote','تعذر تحميل الاشتراك: '+e.message));
+    unsubRenewals=db.collection('renewalRequests').where('uid','==',user.uid).onSnapshot(s=>{
+      const root=$('renewalHistory');root.innerHTML='';
+      const rows=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));
+      if(!rows.length){root.innerHTML='<p class="muted">لا توجد طلبات تجديد سابقة.</p>';return;}
+      rows.forEach(x=>{const p=document.createElement('div');p.className='panel';p.innerHTML=`<b>${safe(x.packageName||'باقة')}</b><p>الحالة: ${safe(({pending:'بانتظار مراجعة الإدارة',approved:'تم التفعيل',rejected:'مرفوض'}[x.status]||x.status||'قيد المراجعة'))}</p><p>طريقة الدفع: ${safe(x.paymentMethod||'—')} — ${safe(x.price??'—')} د.ع</p>`;root.append(p);});
+    },e=>showNote('renewNote','تعذر تحميل طلبات التجديد: '+e.message));
+  }
+  function renderAccount() {
+    if(!user){$('authBox').classList.remove('hide');$('accountInfo').classList.add('hide');if(unsubSubscription)unsubSubscription();if(unsubRenewals)unsubRenewals();return;}
+    $('authBox').classList.add('hide');$('accountInfo').classList.remove('hide');
+    $('accountText').textContent='جاري تحميل بيانات اشتراكك...';watchAccount();
+  }
+  if(ready){
+    db.collection('settings').doc('public').onSnapshot(s=>{
+      const x=s.data()||{},m=x.paymentMethods||{starcard:true,cash:true},c=x.siteContent||{},d=x.siteDesign||{};
+      paymentMethods={starcard:m.starcard!==false,cash:m.cash!==false};
+      const anyPayment=paymentMethods.starcard||paymentMethods.cash;
+      const orderSubmit=$('requestForm')?.querySelector('button[type=submit]');
+      if(orderSubmit)orderSubmit.disabled=!anyPayment;
+      if(!anyPayment)showNote('formNote','طرق الدفع غير متاحة حالياً. تواصل مع الإدارة.');
+      if($('renewBtn'))$('renewBtn').disabled=!anyPayment;
+      const renewPay=$('renewPayment');
+      if(renewPay){Array.from(renewPay.options).forEach(o=>{o.disabled=!paymentMethods[o.value];o.hidden=!paymentMethods[o.value];});if(!paymentMethods[renewPay.value])renewPay.value=paymentMethods.cash?'cash':(paymentMethods.starcard?'starcard':'');}
+      document.querySelectorAll('input[name=payment]').forEach(el=>{const row=el.closest('label');row.classList.toggle('hide',(el.value==='starcard'&&!m.starcard)||(el.value==='cash'&&!m.cash));el.required=el.value==='starcard'?!!m.starcard:!!m.cash;});
+      const setText=(id,v)=>{const el=$(id);if(el&&v)el.textContent=v;};
+      $('siteLogo').src=c.logoUrl||'assets/homefix-logo.jpg';$('footerLogo').src=c.logoUrl||'assets/homefix-logo.jpg';$('heroImage').src=c.heroImageUrl||'assets/homefix-home.jpg';
+      setText('heroEyebrow',c.heroEyebrow);setText('heroTitle',c.heroTitle);setText('heroSubtitle',c.heroSubtitle);setText('managerName',c.managerName);setText('footerManager',c.managerName);setText('footerText',c.footerText);setText('contactTitle',c.contactTitle);setText('navAccount',c.navAccount);
+      const navs=document.querySelectorAll('.nav-link');if(navs[0]&&c.navHome)navs[0].textContent=c.navHome;if(navs[1]&&c.navServices)navs[1].textContent=c.navServices;if(navs[2]&&c.navOrders)navs[2].textContent=c.navOrders;
+      const link=(id,prefix,value)=>{const el=$(id);if(!el)return;if(value){el.href=prefix+value;el.classList.remove('hide');}else{el.href='#';el.classList.add('hide');}};
+      link('phoneLink','tel:',x.phone);link('whatsappLink','https://wa.me/',(x.whatsapp||'').replace(/[^0-9]/g,''));link('emailLink','mailto:',x.email);
+      if($('phoneText'))$('phoneText').textContent=x.phone||'اتصل بنا';if($('emailText'))$('emailText').textContent=x.email||'راسلنا';
+      const root=document.documentElement.style;if(d.blue)root.setProperty('--blue',d.blue);if(d.deep)root.setProperty('--deep',d.deep);if(d.orange)root.setProperty('--orange',d.orange);
+      const toggle=(id,show)=>{const el=$(id);if(el)el.classList.toggle('hide',show===false);};
+      toggle('homePage',true);toggle('servicesPage',d.showServices!==false);toggle('packagesSection',d.showPackages!==false);toggle('offersSection',d.showOffers!==false);
+      toggle('ordersPage',d.showOrders!==false);toggle('accountPage',d.showAccount!==false);toggle('contactSection',d.showContact!==false);
+      const hero=$('heroImage');if(hero)hero.closest('.hero').classList.toggle('hide',d.showHero===false);
+      if($('navAccount'))$('navAccount').classList.toggle('hide',d.showAccount===false);
+      if(navs[1])navs[1].classList.toggle('hide',d.showServices===false);
+      if(navs[2])navs[2].classList.toggle('hide',d.showOrders===false);
+    },e=>console.error('settings listener',e));
+    db.collection('services').where('active','==',true).onSnapshot(s=>{const a=s.docs.map(d=>d.data());renderServices(a.length?a:demoServices.map(x=>({icon:x[0],name:x[1],description:x[2]})));},()=>renderServices(demoServices.map(x=>({icon:x[0],name:x[1],description:x[2]}))));
+    db.collection('packages').where('active','==',true).onSnapshot(s=>{activePackages=s.docs.map(d=>d.data());renderCards('packages',activePackages,'باقة');renderPackageOptions();},e=>{console.error(e);renderCards('packages',[],'باقة');renderPackageOptions();});
+    db.collection('offers').where('active','==',true).onSnapshot(s=>renderCards('offers',s.docs.map(d=>d.data()),'عرض'),()=>renderCards('offers',[],'عرض'));
+  } else {renderServices(demoServices.map(x=>({icon:x[0],name:x[1],description:x[2]})));renderCards('packages',[],'باقة');renderCards('offers',[],'عرض');}
+  const pageTargets={home:'homePage',services:'servicesPage',orders:'ordersPage',account:'accountPage'};
+  function showPage(page){const id=pageTargets[page]||'homePage';document.querySelectorAll('.page-screen').forEach(x=>x.classList.remove('active'));const target=$(id);if(target&&!target.classList.contains('hide'))target.classList.add('active');else {page='home';$('homePage').classList.add('active');}document.querySelectorAll('.nav-link').forEach(n=>n.classList.toggle('active',n.dataset.page===page));history.replaceState(null,'','#'+page);window.scrollTo(0,0);}
+  document.querySelectorAll('.nav-link').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();showPage(a.dataset.page);}));
+  const initialPage=location.hash.replace('#','');if(pageTargets[initialPage]&&initialPage!=='home')showPage(initialPage);
+  $('requestForm').addEventListener('submit',async e=>{
+    e.preventDefault();const form=e.currentTarget,formData=new FormData(form),selectedServices=formData.getAll('services');
+    if(!selectedServices.length){showNote('formNote','اختار خدمة واحدة على الأقل، وتگدر تختار أكثر من خدمة.');return;}
+    if(!db){showNote('formNote','يلزم إعداد Firebase لحفظ الطلبات.');return;}
+    const d=Object.fromEntries(formData);d.services=selectedServices;d.service=selectedServices.join('، ');d.createdAt=firebase.firestore.FieldValue.serverTimestamp();d.status='pending';d.uid=user?.uid||null;
+    try{await db.collection('orders').add(d);showNote('formNote','وصل طلبك للإدارة بنجاح.');form.reset();}
+    catch(err){showNote('formNote','تعذر إرسال الطلب: '+err.message);}
+  });
+  $('loginBtn').onclick=async()=>{if(!auth)return showNote('authNote','أكمل إعداد Firebase أولاً.');try{await auth.signInWithEmailAndPassword($('userEmail').value.trim(),$('userPassword').value);}catch(e){showNote('authNote','تعذر تسجيل الدخول: '+e.message);}};
+  $('signupBtn').onclick=async()=>{
+    if(!auth)return showNote('authNote','أكمل إعداد Firebase أولاً.');
+    const email=$('userEmail').value.trim(),password=$('userPassword').value,name=$('userName').value.trim(),phone=$('userPhone').value.trim();
+    if(!name||!phone||!email||password.length<6)return showNote('authNote','أدخل الاسم والهاتف والبريد وكلمة مرور من 6 أحرف على الأقل.');
+    try{const cred=await auth.createUserWithEmailAndPassword(email,password);await cred.user.updateProfile({displayName:name});await db.collection('customers').doc(cred.user.uid).set({uid:cred.user.uid,name,phone,email,createdAt:firebase.firestore.FieldValue.serverTimestamp(),updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});showNote('authNote','تم إنشاء الحساب بنجاح.');}
+    catch(e){showNote('authNote','تعذر إنشاء الحساب: '+e.message);}
+  };
+  $('logoutBtn').onclick=()=>auth?.signOut();
+  $('renewBtn').onclick=async()=>{
+    if(!user)return showNote('renewNote','سجّل الدخول أولاً.');
+    if(!db)return showNote('renewNote','اتصال Firebase غير جاهز.');
+    const index=$('renewPackage').value,p=activePackages[Number(index)],paymentMethod=$('renewPayment').value;
+    if(index===''||!p)return showNote('renewNote','اختار باقة صحيحة.');
+    if(!paymentMethods[paymentMethod])return showNote('renewNote','طريقة الدفع المختارة غير متاحة حالياً.');
+    try{
+      const profileSnap=await db.collection('customers').doc(user.uid).get(),profile=profileSnap.data()||{};
+      await db.collection('renewalRequests').add({uid:user.uid,email:user.email||'',customerName:profile.name||user.displayName||'',phone:profile.phone||'',packageName:p.name||'',packagePrice:Number(p.price||0),packageDays:Number(p.days||30),price:Number(p.price||0),paymentMethod,status:'pending',paymentStatus:'unconfirmed',createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+      showNote('renewNote','تم إرسال طلب التجديد. يبقى بانتظار مراجعة الإدارة وتأكيد الدفع.');
+    }catch(e){showNote('renewNote','تعذر إرسال الطلب: '+e.message);}
+  };
+  if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 })();
