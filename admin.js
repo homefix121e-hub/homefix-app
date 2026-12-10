@@ -1,7 +1,6 @@
 (() => {
   const cfg=window.HF_FIREBASE_CONFIG||{},owner=(window.HF_ADMIN_EMAIL||'').trim().toLowerCase();
-  const VAPID_PUBLIC_KEY='BHX1udxtjygErwnocTOwQmdQTuRjxIhACaSSbml1BySaB4GtLRQ7Y7YOPtN2ZC_OspiAE2GxloyXcvc5OmwJEq0';
-  let messagingInstance=null,messagingListenerAdded=false,adminSwRegistration=null;
+  let alertAudioContext=null, localAlertsEnabled=false;
   const $=id=>document.getElementById(id);
   let auth,db,started=false,editing={services:null,packages:null,offers:null};
   const cols=['services','packages','offers','orders','subscriptions'];
@@ -10,54 +9,66 @@
   const stamp=()=>firebase.firestore.FieldValue.serverTimestamp();
   const msg=(id,text)=>{if($(id))$(id).textContent=text;};
   function notificationStatus(text){msg('notificationStatus',text);}
-  async function setupAdminNotifications(user,askPermission){
+
+  async function enableLocalAdminAlerts(user){
     try{
       if(!user || (user.email||'').trim().toLowerCase()!==owner || !user.emailVerified){
-        notificationStatus('يجب تسجيل الدخول بحساب المالك الموثّق لتفعيل الإشعارات.');return;
+        notificationStatus('يجب تسجيل الدخول بحساب المالك الموثّق لتفعيل التنبيهات.');return;
       }
-      if(!window.isSecureContext || !('serviceWorker' in navigator) || !('Notification' in window)){
-        notificationStatus('المتصفح أو الاتصال الحالي لا يدعم إشعارات الويب. افتح الموقع عبر HTTPS ومن متصفح مدعوم.');return;
-      }
-      if(askPermission && Notification.permission==='default'){
+      if(!('Notification' in window)){
+        notificationStatus('هذا المتصفح لا يدعم إشعارات النظام. ستظهر التنبيهات داخل لوحة الإدارة فقط.');
+      }else if(Notification.permission==='default'){
         const permission=await Notification.requestPermission();
-        if(permission!=='granted'){notificationStatus('لم يتم السماح بالإشعارات. يمكنك تفعيلها من إعدادات المتصفح.');return;}
+        if(permission!=='granted'){
+          notificationStatus('لم تسمح بإشعارات النظام. ستبقى التنبيهات داخل لوحة الإدارة عند فتحها.');
+        }
       }
-      if(Notification.permission!=='granted'){
-        notificationStatus('الإشعارات غير مسموحة. فعّل إذن الإشعارات من إعدادات المتصفح ثم أعد المحاولة.');return;
+      if(window.AudioContext || window.webkitAudioContext){
+        const AudioCtx=window.AudioContext||window.webkitAudioContext;
+        alertAudioContext=alertAudioContext||new AudioCtx();
+        if(alertAudioContext.state==='suspended')await alertAudioContext.resume();
       }
-      if(!firebase.messaging || !(await firebase.messaging.isSupported())){
-        notificationStatus('خدمة الإشعارات غير مدعومة في هذا المتصفح.');return;
-      }
-      adminSwRegistration=await navigator.serviceWorker.register('./sw.js');
-      await navigator.serviceWorker.ready;
-      messagingInstance=messagingInstance||firebase.messaging();
-      const token=await messagingInstance.getToken({
-        vapidKey:VAPID_PUBLIC_KEY,
-        serviceWorkerRegistration:adminSwRegistration
-      });
-      if(!token)throw new Error('لم يتم إنشاء رمز إشعارات لهذا الجهاز.');
-      const safeTokenId=btoa(token).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
-      await db.collection('adminPushTokens').doc(user.uid+'_'+safeTokenId).set({
-        token,uid:user.uid,email:user.email,updatedAt:stamp()
-      },{merge:true});
-      if(!messagingListenerAdded){
-        messagingInstance.onMessage(async payload=>{
-          const title=payload.notification?.title||payload.data?.title||'Home Fix';
-          const body=payload.notification?.body||payload.data?.body||'يوجد تحديث جديد في لوحة الإدارة.';
-          if(adminSwRegistration)await adminSwRegistration.showNotification(title,{
-            body,icon:'./assets/homefix-logo.jpg',badge:'./assets/homefix-logo.jpg',
-            data:{url:payload.data?.url||'./admin.html'}
-          });
-        });
-        messagingListenerAdded=true;
-      }
-      notificationStatus('تم تفعيل إشعارات الإدارة على هذا الجهاز بنجاح.');
-      const btn=$('enableNotifications');if(btn)btn.textContent='الإشعارات مفعّلة';
+      localAlertsEnabled=true;
+      const btn=$('enableNotifications');if(btn)btn.textContent='التنبيهات مفعّلة';
+      notificationStatus(Notification.permission==='granted'
+        ? 'تم تفعيل التنبيهات. اترك لوحة الإدارة مفتوحة لاستقبال الطلبات الجديدة.'
+        : 'تم تفعيل التنبيهات داخل لوحة الإدارة. اسمح بإشعارات المتصفح إذا أردت ظهورها خارج الصفحة.');
     }catch(e){
-      console.error('Admin notifications:',e);
-      notificationStatus('تعذر تفعيل الإشعارات: '+(e.message||e.code||'خطأ غير معروف'));
+      console.error('Local admin alerts:',e);
+      notificationStatus('تعذر تفعيل التنبيهات: '+(e.message||'خطأ غير معروف'));
     }
   }
+
+  function playAdminAlertSound(){
+    if(!alertAudioContext || alertAudioContext.state!=='running')return;
+    try{
+      const now=alertAudioContext.currentTime;
+      [0,0.22].forEach(offset=>{
+        const oscillator=alertAudioContext.createOscillator();
+        const gain=alertAudioContext.createGain();
+        oscillator.type='sine';oscillator.frequency.value=880;
+        gain.gain.setValueAtTime(0.0001,now+offset);
+        gain.gain.exponentialRampToValueAtTime(0.16,now+offset+0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001,now+offset+0.16);
+        oscillator.connect(gain);gain.connect(alertAudioContext.destination);
+        oscillator.start(now+offset);oscillator.stop(now+offset+0.18);
+      });
+    }catch(e){console.warn('Alert sound unavailable:',e);}
+  }
+
+  function showAdminAlert(title,body,tag){
+    if(!localAlertsEnabled)return;
+    playAdminAlertSound();
+    const status=$('notificationStatus');
+    if(status)status.textContent=title+' — '+body;
+    if('Notification' in window && Notification.permission==='granted'){
+      try{
+        const notice=new Notification(title,{body,icon:'./homefix-home.jpg',tag,renotify:true});
+        notice.onclick=()=>{window.focus();notice.close();};
+      }catch(e){console.warn('System notification unavailable:',e);}
+    }
+  }
+
 
   const loginButton=$('login');
   if(loginButton) loginButton.addEventListener('click',async()=>{
@@ -87,7 +98,7 @@
     if(!cfg.apiKey||!cfg.projectId||!owner)throw new Error('إعداد Firebase أو بريد المالك غير مكتمل في firebase-config.js.');
     if(!firebase.apps.length)firebase.initializeApp(cfg);
     auth=firebase.auth();db=firebase.firestore();
-    $('enableNotifications')?.addEventListener('click',()=>setupAdminNotifications(auth.currentUser,true));
+    $('enableNotifications')?.addEventListener('click',()=>enableLocalAdminAlerts(auth.currentUser));
   }catch(e){msg('loginError','تعذر تشغيل لوحة الإدارة: '+e.message);if(loginButton)loginButton.disabled=true;return;}
   auth.onAuthStateChanged(async u=>{
     if(!u){started=false;$('app').classList.add('hide');$('loginView').classList.remove('hide');$('logout').classList.add('hide');$('who').textContent='';return;}
@@ -98,7 +109,7 @@
       if(!u.emailVerified){$('app').classList.add('hide');$('loginView').classList.remove('hide');msg('loginError','بريد المالك غير موثّق بعد. وثّقه ثم سجّل الدخول من جديد.');return;}
       $('loginView').classList.add('hide');$('app').classList.remove('hide');$('logout').classList.remove('hide');$('who').textContent=u.email;
       if(!started){started=true;start();}
-      if('Notification' in window && Notification.permission==='granted')setupAdminNotifications(u,false);
+      if('Notification' in window && Notification.permission==='granted')notificationStatus('إشعارات المتصفح مسموحة. اضغط تفعيل التنبيهات لتشغيل الصوت داخل اللوحة.');
     }catch(e){$('app').classList.add('hide');$('loginView').classList.remove('hide');msg('loginError','تعذر تحديث صلاحية الدخول: '+(e.message||e.code));}
   });
   document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{
@@ -108,7 +119,21 @@
   });
   function sortRows(rows){return rows.sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));}
   function watch(col,fn){
-    return db.collection(col).onSnapshot(s=>fn(sortRows(s.docs.map(d=>({id:d.id,...d.data()})))),e=>{
+    let firstSnapshot=true;
+    return db.collection(col).onSnapshot(s=>{
+      if(!firstSnapshot && localAlertsEnabled){
+        const added=s.docChanges().filter(change=>change.type==='added');
+        added.forEach(change=>{
+          const item=change.doc.data()||{};
+          if(col==='orders')showAdminAlert('طلب خدمة جديد',`وصل طلب جديد${item.service?' — '+item.service:''}${item.name?' من '+item.name:''}.`,'new-order');
+          else if(col==='customers')showAdminAlert('زبون جديد','تم تسجيل زبون جديد في Home Fix.','new-customer');
+          else if(col==='renewalRequests' && item.status==='pending')showAdminAlert('طلب تجديد جديد','وصل طلب تجديد اشتراك يحتاج إلى مراجعة الإدارة.','new-renewal');
+          else if(col==='subscriptions' && item.source!=='renewal')showAdminAlert('اشتراك جديد','تم إنشاء اشتراك جديد في Home Fix.','new-subscription');
+        });
+      }
+      firstSnapshot=false;
+      fn(sortRows(s.docs.map(d=>({id:d.id,...d.data()}))));
+    },e=>{
       console.error(col,e);const target=({services:'servicesList',packages:'packagesList',offers:'offersList',orders:'ordersList',subscriptions:'subsList',customers:'customersList',renewalRequests:'renewalsList'})[col];
       if(target)$(target).innerHTML=`<p class="notice">تعذر تحميل البيانات: ${esc(e.message)}</p>`;
     });
