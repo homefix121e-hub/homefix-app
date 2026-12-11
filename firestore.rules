@@ -34,8 +34,10 @@ service cloud.firestore {
       allow create: if request.resource.data.name is string
         && request.resource.data.phone is string
         && request.resource.data.service is string
-        && request.resource.data.payment == 'cash';
-      allow read, update, delete: if owner();
+        && request.resource.data.payment in ['cash','mastercard','superqi']
+        && (request.resource.data.uid == null || (signedIn() && request.resource.data.uid == request.auth.uid));
+      allow read: if owner() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow update, delete: if owner();
     }
     match /subscriptions/{id} {
       allow read: if owner() || (signedIn() && resource.data.uid == request.auth.uid);
@@ -46,7 +48,7 @@ service cloud.firestore {
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.status == 'pending'
         && request.resource.data.paymentStatus == 'unconfirmed'
-        && request.resource.data.paymentMethod == 'cash'
+        && request.resource.data.paymentMethod in ['cash','mastercard','superqi']
         && request.resource.data.packageId is string
         && exists(/databases/$(database)/documents/packages/$(request.resource.data.packageId))
         && get(/databases/$(database)/documents/packages/$(request.resource.data.packageId)).data.active == true
