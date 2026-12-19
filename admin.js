@@ -140,7 +140,34 @@
   }
   function table(items,fields,actions=true){
     if(!items.length)return '<p class="muted">لا توجد بيانات.</p>';
-    return `<div style="overflow-x:auto"><table><thead><tr>${fields.map(f=>`<th>${f[1]}</th>`).join('')}${actions?'<th>إجراء</th>':''}</tr></thead><tbody>${items.map(x=>`<tr>${fields.map(f=>`<td>${esc(x[f[0]])}</td>`).join('')}${actions?`<td><div class="row"><button class="secondary" data-edit="${esc(x.id)}">تعديل</button><button class="secondary" data-toggle="${esc(x.id)}">${x.active===false?'تفعيل':'تعطيل'}</button><button class="danger" data-delete="${esc(x.id)}">حذف</button></div></td>`:''}</tr>`).join('')}</tbody></table></div>`;
+    return `<div class="selection-tools row"><span class="muted">حدد السجلات التي تريد حذفها من هذا القسم فقط.</span><button type="button" class="danger" data-delete-selected disabled>حذف المحدد (0)</button></div><div style="overflow-x:auto"><table><thead><tr><th><input type="checkbox" data-select-all aria-label="تحديد الكل في هذا القسم"></th>${fields.map(f=>`<th>${f[1]}</th>`).join('')}<th>إجراء</th></tr></thead><tbody>${items.map(x=>`<tr><td><input type="checkbox" data-select-row value="${esc(x.id)}" aria-label="تحديد السجل"></td>${fields.map(f=>`<td>${esc(x[f[0]])}</td>`).join('')}${actions?`<td><div class="row"><button class="secondary" data-edit="${esc(x.id)}">تعديل</button><button class="secondary" data-toggle="${esc(x.id)}">${x.active===false?'تفعيل':'تعطيل'}</button><button class="danger" data-delete="${esc(x.id)}">حذف</button></div></td>`:''}</tr>`).join('')}</tbody></table></div>`;
+  }
+  function bindBulkDelete(el,col,label){
+    if(!el)return;
+    const all=el.querySelector('[data-select-all]'),btn=el.querySelector('[data-delete-selected]');
+    const boxes=()=>Array.from(el.querySelectorAll('[data-select-row]'));
+    const selected=()=>boxes().filter(x=>x.checked).map(x=>x.value);
+    const refresh=()=>{
+      const count=selected().length,total=boxes().length;
+      if(btn){btn.disabled=count===0;btn.textContent=`حذف المحدد (${count})`;}
+      if(all){all.checked=total>0&&count===total;all.indeterminate=count>0&&count<total;}
+    };
+    all?.addEventListener('change',()=>{boxes().forEach(x=>x.checked=all.checked);refresh();});
+    boxes().forEach(x=>x.addEventListener('change',refresh));
+    btn?.addEventListener('click',async()=>{
+      const ids=selected();if(!ids.length)return;
+      if(!confirm(`سيتم حذف ${ids.length} سجل من قسم «${label}» فقط. لن تتأثر بيانات الأقسام الأخرى. هل تريد المتابعة؟`))return;
+      btn.disabled=true;
+      try{
+        for(let i=0;i<ids.length;i+=450){
+          const batch=db.batch();
+          ids.slice(i,i+450).forEach(id=>batch.delete(db.collection(col).doc(id)));
+          await batch.commit();
+        }
+        alert(`تم حذف ${ids.length} سجل من قسم «${label}» فقط.`);
+      }catch(e){alert('تعذر حذف السجلات المحددة: '+e.message);btn.disabled=false;}
+    });
+    refresh();
   }
   function bindActions(el,col,formMap){
     el.querySelectorAll('[data-delete]').forEach(b=>b.onclick=async()=>{if(confirm('متأكد من حذف هذا السجل؟'))try{await db.collection(col).doc(b.dataset.delete).delete();}catch(e){alert('تعذر الحذف: '+e.message);}});
@@ -148,55 +175,23 @@
     el.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{const x=cache[col].find(y=>y.id===b.dataset.edit);if(!x)return;editing[col]=x.id;Object.entries(formMap).forEach(([field,id])=>{if($(id))$(id).value=x[field]??'';});});
   }
   function start(){
-    watch('services',a=>{cache.services=a;$('servicesList').innerHTML=table(a,[['name','الخدمة'],['price','السعر'],['imageUrl','رابط الصورة'],['active','مفعلة']]);bindActions($('servicesList'),'services',{name:'sName',icon:'sIcon',imageUrl:'sImage',price:'sPrice',description:'sDesc'});});
-    watch('packages',a=>{cache.packages=a;$('packagesList').innerHTML=table(a,[['name','الباقة'],['price','السعر'],['days','المدة'],['active','مفعلة']]);bindActions($('packagesList'),'packages',{name:'pName',price:'pPrice',days:'pDays',description:'pDesc'});});
-    watch('offers',a=>{cache.offers=a;$('offersList').innerHTML=table(a,[['name','العرض'],['price','السعر/الخصم'],['active','مفعل']]);bindActions($('offersList'),'offers',{name:'oName',price:'oPrice',description:'oDesc'});});
-    watch('orders',a=>{cache.orders=a;$('ordersList').innerHTML=table(a,[['name','الاسم'],['phone','الهاتف'],['service','الخدمة'],['payment','الدفع'],['status','الحالة'],['paymentStatus','حالة الدفع']],false);$('ordersList').querySelectorAll('tbody tr').forEach((tr,i)=>{const x=a[i],td=tr.insertCell(-1);td.innerHTML=`<button data-done="${esc(x.id)}">تأكيد الإنجاز</button> <button class="secondary" data-paid="${esc(x.id)}">تأكيد الدفع</button>`;});$('ordersList').querySelectorAll('[data-done]').forEach(b=>b.onclick=()=>db.collection('orders').doc(b.dataset.done).update({status:'completed',updatedAt:stamp()}).catch(e=>alert(e.message)));$('ordersList').querySelectorAll('[data-paid]').forEach(b=>b.onclick=()=>db.collection('orders').doc(b.dataset.paid).update({paymentStatus:'confirmed',updatedAt:stamp()}).catch(e=>alert(e.message)));});
-    watch('subscriptions',a=>{cache.subscriptions=a;$('subsList').innerHTML=table(a,[['uid','UID'],['packageName','الباقة'],['price','السعر'],['startDate','البداية'],['endDate','الانتهاء'],['status','الحالة']]);bindActions($('subsList'),'subscriptions',{uid:'subUid',packageName:'subPackage',price:'subPrice',days:'subDays',startDate:'subStart',endDate:'subEnd',status:'subStatus'});});
-    watch('customers',a=>{cache.customers=a;$('customersList').innerHTML=table(a,[['name','الاسم'],['email','البريد'],['phone','الهاتف'],['uid','UID']],false);});
+    watch('services',a=>{cache.services=a;$('servicesList').innerHTML=table(a,[['name','الخدمة'],['price','السعر'],['imageUrl','رابط الصورة'],['active','مفعلة']]);bindActions($('servicesList'),'services',{name:'sName',icon:'sIcon',imageUrl:'sImage',price:'sPrice',description:'sDesc'});bindBulkDelete($('servicesList'),'services','الخدمات');});
+    watch('packages',a=>{cache.packages=a;$('packagesList').innerHTML=table(a,[['name','الباقة'],['price','السعر'],['days','المدة'],['active','مفعلة']]);bindActions($('packagesList'),'packages',{name:'pName',price:'pPrice',days:'pDays',description:'pDesc'});bindBulkDelete($('packagesList'),'packages','الباقات');});
+    watch('offers',a=>{cache.offers=a;$('offersList').innerHTML=table(a,[['name','العرض'],['price','السعر/الخصم'],['active','مفعل']]);bindActions($('offersList'),'offers',{name:'oName',price:'oPrice',description:'oDesc'});bindBulkDelete($('offersList'),'offers','العروض');});
+    watch('orders',a=>{cache.orders=a;$('ordersList').innerHTML=table(a,[['name','الاسم'],['phone','الهاتف'],['service','الخدمة'],['payment','الدفع'],['status','الحالة'],['paymentStatus','حالة الدفع']],false);$('ordersList').querySelectorAll('tbody tr').forEach((tr,i)=>{const x=a[i],td=tr.insertCell(-1);td.innerHTML=`<button data-done="${esc(x.id)}">تأكيد الإنجاز</button> <button class="secondary" data-paid="${esc(x.id)}">تأكيد الدفع</button> <button class="danger" data-delete="${esc(x.id)}">حذف الطلب</button>`;});$('ordersList').querySelectorAll('[data-done]').forEach(b=>b.onclick=()=>db.collection('orders').doc(b.dataset.done).update({status:'completed',updatedAt:stamp()}).catch(e=>alert(e.message)));$('ordersList').querySelectorAll('[data-paid]').forEach(b=>b.onclick=()=>db.collection('orders').doc(b.dataset.paid).update({paymentStatus:'confirmed',updatedAt:stamp()}).catch(e=>alert(e.message)));$('ordersList').querySelectorAll('[data-delete]').forEach(b=>b.onclick=async()=>{if(confirm('حذف هذا الطلب فقط من قسم الطلبات؟'))try{await db.collection('orders').doc(b.dataset.delete).delete();}catch(e){alert('تعذر حذف الطلب: '+e.message);}});bindBulkDelete($('ordersList'),'orders','الطلبات');});
+    watch('subscriptions',a=>{cache.subscriptions=a;$('subsList').innerHTML=table(a,[['uid','UID'],['packageName','الباقة'],['price','السعر'],['startDate','البداية'],['endDate','الانتهاء'],['status','الحالة']]);bindActions($('subsList'),'subscriptions',{uid:'subUid',packageName:'subPackage',price:'subPrice',days:'subDays',startDate:'subStart',endDate:'subEnd',status:'subStatus'});bindBulkDelete($('subsList'),'subscriptions','الاشتراكات');});
+    watch('customers',a=>{cache.customers=a;$('customersList').innerHTML=table(a,[['name','الاسم'],['email','البريد'],['phone','الهاتف'],['uid','UID']],false);$('customersList').querySelectorAll('tbody tr').forEach(tr=>{const id=tr.querySelector('[data-select-row]')?.value;if(!id)return;const td=tr.insertCell(-1);td.innerHTML=`<button class="danger" data-delete-customer="${esc(id)}">حذف ملف الزبون</button>`;});$('customersList').querySelectorAll('[data-delete-customer]').forEach(b=>b.onclick=async()=>{if(!confirm('سيُحذف ملف هذا الزبون من قائمة الزبائن فقط. لن يُحذف حساب تسجيل الدخول أو طلباته أو اشتراكاته. متابعة؟'))return;try{await db.collection('customers').doc(b.dataset.deleteCustomer).delete();}catch(e){alert('تعذر حذف ملف الزبون: '+e.message);}});bindBulkDelete($('customersList'),'customers','الزبائن');});
     watch('renewalRequests',a=>{
       cache.renewalRequests=a;
       if(!a.length){$('renewalsList').innerHTML='<p class="muted">لا توجد طلبات تجديد حالياً.</p>';return;}
-      $('renewalsList').innerHTML=`<div style="overflow-x:auto"><table><thead><tr><th>الزبون</th><th>الباقة</th><th>المدة</th><th>السعر</th><th>الدفع</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody>${a.map(x=>`<tr><td>${esc(x.customerName||x.email)}<br>${esc(x.phone)}<br><small>${esc(x.uid)}</small></td><td>${esc(x.packageName)}</td><td>${esc(x.packageDays)} يوم</td><td>${esc(x.price)} د.ع</td><td>${esc(x.paymentMethod)}<br>${esc(x.paymentStatus||'غير مؤكد')}</td><td>${esc(({pending:'بانتظار المراجعة',approved:'مفعّل',rejected:'مرفوض'}[x.status]||x.status))}</td><td><div class="row"><button data-approve="${esc(x.id)}" ${x.status==='approved'?'disabled':''}>تأكيد الدفع والتفعيل</button><button class="danger" data-reject="${esc(x.id)}">رفض</button></div></td></tr>`).join('')}</tbody></table></div>`;
+      $('renewalsList').innerHTML=`<div class="selection-tools row"><span class="muted">حدد طلبات التجديد المراد حذفها من هذا القسم فقط.</span><button type="button" class="danger" data-delete-selected disabled>حذف المحدد (0)</button></div><div style="overflow-x:auto"><table><thead><tr><th><input type="checkbox" data-select-all aria-label="تحديد كل طلبات التجديد"></th><th>الزبون</th><th>الباقة</th><th>المدة</th><th>السعر</th><th>الدفع</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody>${a.map(x=>`<tr><td><input type="checkbox" data-select-row value="${esc(x.id)}" aria-label="تحديد طلب التجديد"></td><td>${esc(x.customerName||x.email)}<br>${esc(x.phone)}<br><small>${esc(x.uid)}</small></td><td>${esc(x.packageName)}</td><td>${esc(x.packageDays)} يوم</td><td>${esc(x.price)} د.ع</td><td>${esc(x.paymentMethod)}<br>${esc(x.paymentStatus||'غير مؤكد')}</td><td>${esc(({pending:'بانتظار المراجعة',approved:'مفعّل',rejected:'مرفوض'}[x.status]||x.status))}</td><td><div class="row"><button data-approve="${esc(x.id)}" ${x.status==='approved'?'disabled':''}>تأكيد الدفع والتفعيل</button><button class="danger" data-reject="${esc(x.id)}">رفض</button><button class="danger" data-delete-renewal="${esc(x.id)}">حذف</button></div></td></tr>`).join('')}</tbody></table></div>`;
       $('renewalsList').querySelectorAll('[data-approve]').forEach(b=>b.onclick=()=>activateRenewal(b.dataset.approve));
       $('renewalsList').querySelectorAll('[data-reject]').forEach(b=>b.onclick=async()=>{if(!confirm('تأكيد رفض طلب التجديد؟'))return;try{await db.collection('renewalRequests').doc(b.dataset.reject).update({status:'rejected',updatedAt:stamp()});}catch(e){alert('تعذر رفض الطلب: '+e.message);}});
+      $('renewalsList').querySelectorAll('[data-delete-renewal]').forEach(b=>b.onclick=async()=>{if(!confirm('حذف طلب التجديد هذا فقط؟ لن يتغير الاشتراك الحالي أو بيانات الزبون.'))return;try{await db.collection('renewalRequests').doc(b.dataset.deleteRenewal).delete();}catch(e){alert('تعذر حذف طلب التجديد: '+e.message);}});
+      bindBulkDelete($('renewalsList'),'renewalRequests','طلبات التجديد');
     });
     const refreshStats=()=>Promise.all(cols.map(c=>db.collection(c).get())).then(ss=>{$('stats').innerHTML=ss.map((s,i)=>`<div class="stat"><span>${['الخدمات','الباقات','العروض','الطلبات','الاشتراكات'][i]}</span><b>${s.size}</b></div>`).join('');}).catch(e=>console.error('stats',e));
     refreshStats();
-    $('clearOldRecords')?.addEventListener('click',async()=>{
-      const user=auth?.currentUser;
-      if(!user || (user.email||'').trim().toLowerCase()!==owner || !user.emailVerified){
-        alert('هذه العملية متاحة لحساب المالك الموثّق فقط.');return;
-      }
-      const btn=$('clearOldRecords'),status=$('clearRecordsStatus');
-      btn.disabled=true;status.textContent='جارٍ فحص عدد السجلات…';
-      try{
-        const [ordersSnap,subsSnap]=await Promise.all([
-          db.collection('orders').get(),
-          db.collection('subscriptions').get()
-        ]);
-        const orderCount=ordersSnap.size,subCount=subsSnap.size;
-        if(!orderCount&&!subCount){status.textContent='لا توجد طلبات أو اشتراكات لحذفها.';return;}
-        const summary=`سيتم حذف ${orderCount} طلب و${subCount} اشتراك نهائياً. لن تُحذف حسابات الزبائن أو الخدمات أو الباقات أو العروض أو الإعدادات أو طلبات التجديد. هل تريد المتابعة؟`;
-        if(!confirm(summary))return;
-        if(!confirm('تأكيد أخير: حذف الطلبات والاشتراكات نهائياً؟'))return;
-        status.textContent='جارٍ حذف السجلات…';
-        for(const snap of [ordersSnap,subsSnap]){
-          for(let i=0;i<snap.docs.length;i+=450){
-            const batch=db.batch();
-            snap.docs.slice(i,i+450).forEach(doc=>batch.delete(doc.ref));
-            await batch.commit();
-          }
-        }
-        await refreshStats();
-        status.textContent=`تم حذف ${orderCount} طلب و${subCount} اشتراك. بقيت بقية بيانات الموقع كما هي.`;
-        alert('اكتمل تصفير الطلبات والاشتراكات.');
-      }catch(e){
-        console.error('Clear old records:',e);
-        status.textContent='تعذر إكمال الحذف: '+(e.message||'خطأ غير معروف');
-        alert('تعذر إكمال الحذف: '+(e.message||'خطأ غير معروف'));
-      }finally{btn.disabled=false;}
-    });
     db.collection('settings').doc('public').get().then(s=>{
       const x=s.data()||{};$('setWhatsapp').value=x.whatsapp||'';$('setPhone').value=x.phone||'';$('setEmail').value=x.email||'';$('payCash').checked=x.paymentMethods?.cash!==false;
       const c=x.siteContent||{},d=x.siteDesign||{};
