@@ -161,7 +161,42 @@
       $('renewalsList').querySelectorAll('[data-approve]').forEach(b=>b.onclick=()=>activateRenewal(b.dataset.approve));
       $('renewalsList').querySelectorAll('[data-reject]').forEach(b=>b.onclick=async()=>{if(!confirm('تأكيد رفض طلب التجديد؟'))return;try{await db.collection('renewalRequests').doc(b.dataset.reject).update({status:'rejected',updatedAt:stamp()});}catch(e){alert('تعذر رفض الطلب: '+e.message);}});
     });
-    Promise.all(cols.map(c=>db.collection(c).get())).then(ss=>{$('stats').innerHTML=ss.map((s,i)=>`<div class="stat"><span>${['الخدمات','الباقات','العروض','الطلبات','الاشتراكات'][i]}</span><b>${s.size}</b></div>`).join('');}).catch(e=>console.error('stats',e));
+    const refreshStats=()=>Promise.all(cols.map(c=>db.collection(c).get())).then(ss=>{$('stats').innerHTML=ss.map((s,i)=>`<div class="stat"><span>${['الخدمات','الباقات','العروض','الطلبات','الاشتراكات'][i]}</span><b>${s.size}</b></div>`).join('');}).catch(e=>console.error('stats',e));
+    refreshStats();
+    $('clearOldRecords')?.addEventListener('click',async()=>{
+      const user=auth?.currentUser;
+      if(!user || (user.email||'').trim().toLowerCase()!==owner || !user.emailVerified){
+        alert('هذه العملية متاحة لحساب المالك الموثّق فقط.');return;
+      }
+      const btn=$('clearOldRecords'),status=$('clearRecordsStatus');
+      btn.disabled=true;status.textContent='جارٍ فحص عدد السجلات…';
+      try{
+        const [ordersSnap,subsSnap]=await Promise.all([
+          db.collection('orders').get(),
+          db.collection('subscriptions').get()
+        ]);
+        const orderCount=ordersSnap.size,subCount=subsSnap.size;
+        if(!orderCount&&!subCount){status.textContent='لا توجد طلبات أو اشتراكات لحذفها.';return;}
+        const summary=`سيتم حذف ${orderCount} طلب و${subCount} اشتراك نهائياً. لن تُحذف حسابات الزبائن أو الخدمات أو الباقات أو العروض أو الإعدادات أو طلبات التجديد. هل تريد المتابعة؟`;
+        if(!confirm(summary))return;
+        if(!confirm('تأكيد أخير: حذف الطلبات والاشتراكات نهائياً؟'))return;
+        status.textContent='جارٍ حذف السجلات…';
+        for(const snap of [ordersSnap,subsSnap]){
+          for(let i=0;i<snap.docs.length;i+=450){
+            const batch=db.batch();
+            snap.docs.slice(i,i+450).forEach(doc=>batch.delete(doc.ref));
+            await batch.commit();
+          }
+        }
+        await refreshStats();
+        status.textContent=`تم حذف ${orderCount} طلب و${subCount} اشتراك. بقيت بقية بيانات الموقع كما هي.`;
+        alert('اكتمل تصفير الطلبات والاشتراكات.');
+      }catch(e){
+        console.error('Clear old records:',e);
+        status.textContent='تعذر إكمال الحذف: '+(e.message||'خطأ غير معروف');
+        alert('تعذر إكمال الحذف: '+(e.message||'خطأ غير معروف'));
+      }finally{btn.disabled=false;}
+    });
     db.collection('settings').doc('public').get().then(s=>{
       const x=s.data()||{};$('setWhatsapp').value=x.whatsapp||'';$('setPhone').value=x.phone||'';$('setEmail').value=x.email||'';$('payCash').checked=x.paymentMethods?.cash!==false;
       const c=x.siteContent||{},d=x.siteDesign||{};
